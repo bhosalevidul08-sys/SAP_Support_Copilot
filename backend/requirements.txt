@@ -1,0 +1,17 @@
+# SAP Support Copilot - backend dependencies.
+# PyTorch is installed separately, CPU-only:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+fastapi
+uvicorn[standard]
+pydantic>=2
+pandas
+openpyxl
+scikit-learn
+joblib
+sentence-transformers
+chromadb
+ollama
+pytest
+httpx
+psutil

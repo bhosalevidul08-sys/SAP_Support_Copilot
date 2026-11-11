@@ -1,0 +1,13 @@
+question_id,in_scope,source_sop_id,question
+V01,1,SOP-FICO-05,How do we investigate foreign currency valuation and maintain exchange rates at month end?
+V02,1,SOP-MM-05,What checks are required when invoice verification in MIRO leaves an invoice blocked?
+V03,1,SOP-SD-06,How should we troubleshoot sales document output determination and missing output messages?
+V04,1,SOP-PP-06,What is the procedure for capacity planning and leveling overloaded work centers?
+V05,1,SOP-QM-06,How do we set up a certificate of analysis for a customer delivery?
+V06,1,SOP-PS-03,How do we investigate project budgeting and availability control errors?
+V07,1,SOP-WM-06,How do we investigate handling unit management problems in the warehouse?
+V08,1,SOP-BASIS-06,What checks should we perform for spool requests and printer administration failures?
+V09,0,,How do I configure SAP Ariba supplier discovery subscriptions and marketplace bidding fees?
+V10,0,,What is our company policy for paid parental leave and holiday entitlement?
+V11,0,,How do I build a mobile application using SAP Build Apps visual components?
+V12,0,,How can I book a hotel and claim my business travel meal allowance?

@@ -1,0 +1,309 @@
+@import "tailwindcss";
+
+/* ===========================================================================
+   SAP Support Copilot — The Carbon Set
+   The three-part carbonless form set: a cool-white file copy pre-printed in
+   drop-out blue, filled in blue-black, with canary and pink copies that own
+   whole regions. No texture, no shadow, no radius, hairlines only.
+   =========================================================================== */
+
+:root {
+  /* light — the form set on a desk under office light */
+  --ground: #f6f8f7;        /* the desk the set lies on (direction contract) */
+  --sheet: #fbfcfb;         /* copy 1, the file copy: every field's own ground */
+  --sheet-2: #f6f8f7;       /* a field that is inert or disabled */
+  --rail: #15202b;          /* the ink field down the binding margin */
+  --rail-ink: #ccdae1;
+  --rail-ink-strong: #ffffff;
+  --rail-line: #26353f;
+  --ink: #15202b;
+  --ink-2: #4a5a66;         /* 6.5:1 on --sheet */
+  --rule: #cfe1e6;          /* the pre-printed box grid */
+  --rule-2: #5a93a5;        /* a field's own ruled edge: 3.3:1 on --sheet, 3.2:1 on --ground */
+  --rule-3: #15202b;        /* a table head's closing rule */
+  --copy-2: #f4ebc0;        /* canary */
+  --copy-3: #f6dad6;        /* pink */
+  --accent: #19606f;        /* drop-out blue, intensified: links, bars, selection */
+  --accent-ink: #ffffff;
+  --accent-soft: #e7f1f3;
+  --stamp: #93291a;         /* the handstamp: unverified, ungrounded, declined */
+  --stamp-soft: #fbeeec;
+  --warn-on-ink: #f4ebc0;   /* warning text on the ink field (13.7:1 on --rail) */
+  --good: #2b5e3f;
+  --good-soft: #e9f2ec;
+  --focus: #19606f;
+  --scrim: rgb(21 32 43 / 0.34);
+  --cell: 24px;             /* the pre-printed grid's cell */
+  color-scheme: light;
+}
+
+/* dark — the carbon side of the set, where the image is a dark deposit */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #121a20;
+    --sheet: #1b242b;
+    --sheet-2: #161e24;
+    --rail: #0d1317;
+    --rail-ink: #a9bcc6;
+    --rail-ink-strong: #ffffff;
+    --rail-line: #1e2a32;
+    --ink: #e7eef1;
+    --ink-2: #a2b2bc;        /* 7.2:1 on --sheet */
+    --rule: #2a3a44;
+    --rule-2: #637d8c;       /* 3.6:1 on --sheet, 4.1:1 on --ground */
+    --rule-3: #7d98a5;
+    --copy-2: #4a4020;
+    --copy-3: #4f2d29;
+    --accent: #74c3d4;
+    --accent-ink: #0d1317;
+    --accent-soft: #1b2e35;
+    --stamp: #e89287;
+    --stamp-soft: #32211f;
+    --warn-on-ink: #edc98f;  /* 10.5:1 on the dark --rail; canary is 1.58:1 there */
+    --good: #8ccfa6;
+    --good-soft: #1b2b22;
+    --focus: #74c3d4;
+    --scrim: rgb(0 0 0 / 0.56);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --ground: #121a20;
+  --sheet: #1b242b;
+  --sheet-2: #161e24;
+  --rail: #0d1317;
+  --rail-ink: #a9bcc6;
+  --rail-ink-strong: #ffffff;
+  --rail-line: #1e2a32;
+  --ink: #e7eef1;
+  --ink-2: #a2b2bc;
+  --rule: #2a3a44;
+  --rule-2: #637d8c;       /* 3.6:1 on --sheet, 4.1:1 on --ground */
+  --rule-3: #7d98a5;
+  --copy-2: #4a4020;
+  --copy-3: #4f2d29;
+  --accent: #74c3d4;
+  --accent-ink: #0d1317;
+  --accent-soft: #1b2e35;
+  --stamp: #e89287;
+  --stamp-soft: #32211f;
+  --warn-on-ink: #edc98f;
+  --good: #8ccfa6;
+  --good-soft: #1b2b22;
+  --focus: #74c3d4;
+  --scrim: rgb(0 0 0 / 0.56);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-sheet: var(--sheet);
+  --color-sheet-2: var(--sheet-2);
+  --color-rail: var(--rail);
+  --color-rail-ink: var(--rail-ink);
+  --color-rail-ink-strong: var(--rail-ink-strong);
+  --color-rail-line: var(--rail-line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-rule: var(--rule);
+  --color-rule-2: var(--rule-2);
+  --color-rule-3: var(--rule-3);
+  --color-copy-2: var(--copy-2);
+  --color-copy-3: var(--copy-3);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-stamp: var(--stamp);
+  --color-stamp-soft: var(--stamp-soft);
+  --color-warn-on-ink: var(--warn-on-ink);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+
+  /* Three voices from one stack. Fonts are not fetched: a runtime request to a
+     font host would break the free-and-local constraint, and a workhorse UI
+     face is the right object for a form anyway. */
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", -apple-system,
+    BlinkMacSystemFont, system-ui, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo,
+    ui-monospace, monospace;
+
+  --radius-none: 0px;
+}
+
+@layer base {
+  * { border-color: var(--rule-2); }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.5;
+    /* Tabular figures everywhere: a column of numbers must not dance while a
+       stream rewrites the cell next to it. */
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #root { min-height: 100vh; }
+
+  /* The browser's own surfaces belong to the design system too. */
+  ::selection { background: var(--accent); color: var(--accent-ink); }
+  * { caret-color: var(--accent); }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+  /* A focus ring inside the ink rail needs the rail's own light. */
+  [data-rail] :focus-visible { outline-color: var(--rail-ink-strong); }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule-2) transparent;
+  }
+  ::-webkit-scrollbar { width: 11px; height: 11px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--rule-2);
+    border: 3px solid var(--ground);
+  }
+  ::-webkit-scrollbar-thumb:hover { background: var(--ink-2); }
+
+  /* A key is a small pre-printed box, not the browser's bare monospace. */
+  kbd {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    border: 1px solid var(--rule-2);
+    background: var(--sheet);
+    padding: 0 4px;
+    line-height: 1.4;
+  }
+
+  a { color: var(--accent); text-underline-offset: 2px; }
+  /* The rail paints its own links: the element rule above otherwise beats
+     the inherited rail colour and leaves them at 2.3:1 on the ink field. */
+  [data-rail] a { color: inherit; }
+
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.012em; }
+
+  [hidden] { display: none !important; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* The pre-printed box grid: the armature, visible, part of the design. */
+  .pre-printed {
+    background-image:
+      linear-gradient(var(--rule) 1px, transparent 1px),
+      linear-gradient(90deg, var(--rule) 1px, transparent 1px);
+    background-size: 100% var(--cell), var(--cell) 100%;
+    background-position: -1px -1px;
+  }
+
+  /* One boxed field of the form: a ruled edge, its own ground, no radius. */
+  .field {
+    border: 1px solid var(--rule-2);
+    background: var(--sheet);
+  }
+
+  /* The pre-printed voice: tiny, tracked, upper case. 11px floor. */
+  .lab {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+
+  /* A box the form leaves unsigned: ruled and hatched, never a colour bar.
+     It prints on the file copy like every other field -- without its own
+     ground the desk's box grid reads straight through the hatch, which at
+     card size (the possible-match message field is 272x302) puts two rule
+     patterns behind the same body text. */
+  .unsigned {
+    border: 1px solid var(--stamp);
+    background-color: var(--sheet);
+    background-image: repeating-linear-gradient(
+      135deg, var(--stamp-soft) 0 4px, transparent 4px 9px);
+  }
+
+  /* A rendered KB article. The form's type ramp applied to markdown: ruled
+     h2 section heads, numbered resolution steps, no prose plugin. */
+  /* The article's own heading levels, shifted down one so it nests under the
+     page's <h1> instead of opening a second one. */
+  .prose-form .article-h1 {
+    font-size: 17px; font-weight: 600; line-height: 1.3;
+    margin: 12px 0 6px; letter-spacing: -0.012em;
+  }
+  .prose-form .article-h1:first-child { margin-top: 0; }
+  .prose-form .article-h2 {
+    font-size: 14px; font-weight: 600; line-height: 1.35;
+    margin: 13px 0 5px; padding-bottom: 3px; border-bottom: 1px solid var(--rule);
+  }
+  .prose-form .article-h3 { font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+  .prose-form p { margin: 0 0 7px; }
+  .prose-form ol, .prose-form ul { margin: 0 0 7px; padding-left: 20px; }
+  .prose-form ol { list-style: decimal; }
+  .prose-form ul { list-style: disc; }
+  .prose-form li { margin-bottom: 3px; }
+  .prose-form code {
+    font-family: var(--font-mono); font-size: 11.5px;
+    background: var(--sheet-2); padding: 0 3px; border: 1px solid var(--rule);
+  }
+  .prose-form pre { overflow-x: auto; }
+  .prose-form blockquote {
+    margin: 0 0 7px; padding-left: 9px; border-left: 2px solid var(--rule-2);
+    color: var(--ink-2);
+  }
+  .prose-form table { border-collapse: collapse; margin-bottom: 7px; }
+  .prose-form th, .prose-form td {
+    border: 1px solid var(--rule); padding: 3px 6px; text-align: left;
+  }
+  .prose-form hr { border: 0; border-top: 1px solid var(--rule); margin: 11px 0; }
+
+  /* Chart marks. Series identity is carried by the MARK, never by hue: this
+     palette is paper and ink and fails every categorical-colour check by
+     design. See src/results/chartTheme.ts for the validator output. */
+  .chart-model      { fill: var(--accent); }
+  .chart-single     { fill: var(--accent); }
+  .chart-baseline-majority {
+    fill: var(--sheet-2); stroke: var(--rule-3); stroke-width: 1px;
+  }
+  /* A dotted outline, not a hatch. The hatch means exactly one thing on this
+     screen -- a target not met -- and two hatched bars in one row meaning two
+     different things would put the whole mark-based encoding back on hue. */
+  .chart-baseline-tfidf {
+    fill: none; stroke: var(--rule-3); stroke-width: 1px; stroke-dasharray: 2 2;
+  }
+  /* A bar whose module misses the target: hatched, not a second colour, so the
+     state survives a reader who perceives no colour. */
+  .chart-missed { fill: url(#chart-hatch-stamp); stroke: var(--stamp); stroke-width: 1px; }
+  /* The confusion matrix's sequential ramp: one hue, light to dark, over the
+     sheet. It stops at 40% because past that 11px ink text drops under 4.5:1 on
+     the dark sheet -- measured: 8.38:1 light / 5.48:1 dark at this cap. */
+  .cm-1 { background: color-mix(in srgb, var(--accent) 14%, var(--sheet)); }
+  .cm-2 { background: color-mix(in srgb, var(--accent) 27%, var(--sheet)); }
+  .cm-3 { background: color-mix(in srgb, var(--accent) 40%, var(--sheet)); }
+
+  /* The target rule: the one dashed line in the system, and it is dashed
+     because it genuinely is a threshold rather than a grid. */
+  .chart-target { stroke: var(--ink); stroke-width: 1px; stroke-dasharray: 3 3; }
+
+  /* The one authored motion moment. */
+  @keyframes drawer-in {
+    from { transform: translateX(14px); opacity: 0; }
+    to   { transform: translateX(0);    opacity: 1; }
+  }
+  .drawer-in { animation: drawer-in 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+  @keyframes scrim-in { from { opacity: 0 } to { opacity: 1 } }
+  .scrim-in { animation: scrim-in 160ms linear; }
+}

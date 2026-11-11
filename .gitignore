@@ -1,0 +1,29 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+
+# Generated artefacts (rebuilt by scripts; never committed)
+data/index/
+data/app.db
+data/app.db-*
+backend/models/
+*.npy
+
+# Local environment
+.env
+
+# Original drop location of the source files. They were copied (not moved) into
+# data/raw/ and data/, which are the authoritative tracked paths; these root-level
+# duplicates stay on disk but are not tracked, to avoid two sources of truth.
+/SAP_Incident_and_CR_Training_Dataset.xlsx
+/SAP_SolMan_Labeled_Incidents_300.xlsx
+/SAP_SolMan_Labeled_Incidents_300.csv
+/SAP_SolMan_SOP_Steps_540.csv
+/unified_incidents_1800.csv
+/chatbot_test_set_33.csv

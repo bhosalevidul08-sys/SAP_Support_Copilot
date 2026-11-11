@@ -1,0 +1,454 @@
+﻿kb_id,incident_id,module,source_problem,source_resolution,draft_markdown,verdict,notes
+1,TRN-ABAP-090,ABAP,"Notification emails from a custom programme were not delivered and nobody knew, because the send result was never checked.","Reviewed the send logic and found the result ignored and no status recorded. Added evaluation of the send result with logging, a retry for transient failures and a visible status for the business, tested a deliberate failure, reviewed the send queue for stuck messages, and informed the recipients whose notifications had not arrived.","# Notification Emails Not Delivered
+## Problem statement
+The custom programme responsible for sending notification emails did not check the send result, leading to undelivered emails and no visibility into delivery issues.
+
+## Root cause
+The custom programme ignored the email send result, making delivery failures invisible to the system.
+
+## Resolution steps
+1. Review the recorded failure. [INC:TRN-ABAP-090]
+2. Inspect the application logs for status records and failure timestamps. [SOP:SOP-ABAP-06#1]
+3. Check partner profiles, ports, and relevant RFC queues/destinations with the appropriate Basis owner. [SOP:SOP-ABAP-06#2]
+4. Identify any mapping issues, missing master data, duplicate transmissions, or functional rejections. Obtain business approval for any necessary corrections. [SOP:SOP-ABAP-06#3]
+5. Reprocess only eligible failed IDocs via BD87 or the configured interface framework, ensuring no duplicate business postings. [SOP:SOP-ABAP-06#4]
+6. Verify the successful IDoc status and the target business document, retaining correlation IDs and reconciliation evidence. [SOP:SOP-ABAP-06#5]
+
+## Validation procedure
+1. Test a deliberate failure to ensure the custom programme correctly logs and handles send results. [INC:TRN-ABAP-090]
+2. Review the send queue for any stuck messages that might indicate persistent issues. [INC:TRN-ABAP-090]
+
+## Related SOP
+[SOP:SOP-ABAP-06#1] Record IDoc number/type, sender/receiver, message type, port, status code and failure timestamp. (WE02, WE20, BD87)
+[SOP:SOP-ABAP-06#2] Inspect IDoc status records and application log, separating technical failure from application validation errors. (WE02, WE20, BD87)
+[SOP:SOP-ABAP-06#3] Verify partner profiles, ports, and relevant RFC queues/destinations with the appropriate Basis owner. (WE02, WE20, BD87)
+[SOP:SOP-ABAP-06#4] Identify and correct any issues such as mapping, missing data, duplicates, or functional rejections. Obtain business approval for any necessary corrections. (WE02, WE20, BD87)
+[SOP:SOP-ABAP-06#5] Reprocess only eligible failed IDocs via BD87 or the configured interface framework, guarding against duplicate business postings. (WE02, WE20, BD87)
+[SOP:SOP-ABAP-06#6] Verify the successful IDoc status and the target business document, retaining correlation IDs and reconciliation evidence. ",reject,"Major mismatch. The incident concerns email send-result handling, logging, retries and delivery status. The draft substitutes an IDoc troubleshooting and BD87 reprocessing procedure. Remove unrelated IDoc steps and replace with email send-result inspection, application logging, transient-failure retry, queue monitoring and recipient notification."
+2,TRN-BW-064,BW,"A chain with many parallel branches consumed all available background work processes, so other jobs including payroll queued behind it.","Reviewed the chain parallelism and the server group configuration with the platform team. The chain had no restriction, so it used every free process. Assigned the chain to a server group with a bounded number of processes, reduced the parallel branches to the measured optimum, verified the chain runtime was acceptable, and confirmed other jobs no longer queued.","# BW-BW-064
+## Problem statement
+A chain with many parallel branches consumed all available background work processes, leading to other jobs, such as payroll, being queued behind it.
+## Root cause
+The chain ran unbounded parallel branches and consumed all available background work processes.
+## Resolution steps
+1. Review the recorded failure. [INC:TRN-BW-064]
+2. Identify the process chain ID, execution timestamp, failed node, and affected reporting/load deadline from RSPC/RSPCM. (RSPC, RSPCM)
+3. Inspect the chain's log and related background jobs in SM37; determine the first failing process rather than restarting downstream steps. (RSPC, RSPCM)
+4. Check dependency data, source availability, locks, variant parameters, and whether a prior load is still active. (RSPC, RSPCM)
+5. Assign the chain to a server group with a bounded number of processes, reduce the parallel branches to the measured optimum, and verify the chain runtime is acceptable. (RSPC, RSPCM)
+6. Restart only the failed/restartable process(es) or the approved chain sequence using RSPC functionality appropriate to the installed BW release. (RSPC, RSPCM)
+## Validation procedure
+Verify end-to-end green status, target data request state, and row counts; attach the chain log and business confirmation. [SOP:SOP-BW-01#6]
+## Related SOP
+[SOP:SOP-BW-01#1] Identify process chain ID, execution timestamp, failed node and affected reporting/load deadline from RSPC/RSPCM. (RSPC, RSPCM)
+[SOP:SOP-BW-01#2] Inspect the chain's log and related background jobs in SM37; determine the first failing process rather than restarting downstream steps. (RSPC, RSPCM)
+[SOP:SOP-BW-01#3] Check dependency data, source availability, locks, variant parameters and whether a prior load is still active. (RSPC, RSPCM)
+[SOP:SOP-BW-01#4] Resolve the documented root cause with the responsible extraction/Basis team and assess duplicate or partial-load risks. (RSPC, RSPCM)
+[SOP:SOP-BW-01#5] Restart only failed/restartable process(es), or the approved chain sequence, using RSPC functionality appropriate to the installed BW release. (RSPC, RSPCM)
+[SOP:SOP-BW-01#6] Verify end-to-end green status, target data request state and row counts; attach chain log and business confirmation. (RSPC, RSPCM)
+
+Edited to prove the approval is cleared.
+
+Edited to prove the approval is cleared.
+
+Edited to prove the approval is cleared.",light-edits,"Correctly identifies process-chain parallelism and bounded server-group configuration. However, the initial diagnostic steps focus on failed nodes and data-load dependencies rather than resource exhaustion. Add work-process utilisation and competing-job analysis. Confirm platform-team approval before changing server-group allocation. Remove the repeated approval-cleared editing artefacts."
+3,TRN-BASIS-084,Basis,"Users creating documents in a high-volume transaction waited several seconds for every save during the peak hour, which slowed the whole order desk.","Reviewed the lock waits and traced them to the number range object, which was not buffered, so every document creation serialised on the number assignment. Confirmed with the application team that gaps in the number sequence are acceptable for that object, enabled number range buffering with a sensible buffer size, verified the save time improvement under peak load, and documented the decision about gaps.","# KB-BASIS-084
+## Problem statement
+Users creating documents in a high-volume transaction experienced a delay of several seconds for every save, which significantly slowed down the order desk during peak hours.
+
+## Root cause
+An unbuffered number range serialised every document creation on the number assignment, causing a bottleneck in the system.
+
+## Resolution steps
+1. Review the recorded failure and trace the lock waits to the number range object, which was not buffered. [INC:TRN-BASIS-084]
+2. Confirm with the application team that gaps in the number sequence are acceptable for the object. [SOP:SOP-BASIS-05#4]
+3. Enable number range buffering with a sensible buffer size. [SOP:SOP-BASIS-05#4]
+4. Verify the save time improvement under peak load. [INC:TRN-BASIS-084]
+5. Document the decision about gaps in the number sequence. [INC:TRN-BASIS-084]
+6. Re-measure response time and work-process health against baseline. [SOP:SOP-BASIS-05#6]
+
+## Validation procedure
+Monitor the system response time and document any improvements observed under peak load conditions. [INC:TRN-BASIS-084]
+
+## Related SOP
+1. Record response-time symptoms, affected transaction, user scope, instance and start/end times of degradation. (ST03N, SM50, SM66)
+2. Check workload and response-time components in ST03N, work processes in SM50/SM66 and system log SM21. (ST03N, SM50, SM66)
+3. Correlate expensive SQL, memory/CPU, RFC, locks and database alerts with the exact incident window. (ST03N, SM50, SM66)
+4. Identify a bottleneck with Basis/DBA/application owners and prioritize a reversible, approved remediation over speculative parameter changes. (ST03N, SM50, SM66)
+5. Apply the controlled fix or capacity adjustment, monitoring affected services and standard health indicators. (ST03N, SM50, SM66)
+6. Re-measure response time and work-process health against baseline; archive diagnosis, change ticket and recurrence actions. (ST03N, SM50, SM66)",light-edits,Correctly captures the unbuffered number-range bottleneck and the need to confirm whether sequence gaps are acceptable. Include explicit application-owner approval and controlled configuration transport. Specify the buffer-size decision should be based on workload and business requirements rather than an arbitrary value.
+4,TRN-CS-095,CS,"Customers were not told when a job was completed, so they chased for status after the engineer had already finished the work.","Configured a completion notification output from the service order when the technical completion status is set, containing the work performed summary, the parts fitted and the next service date. Tested the output content with the service manager, maintained the text in the customer languages, piloted with two customers, and rolled it out after confirming the content was appropriate.","# Completion Notification Output
+## Problem statement
+Customers were not informed when a job was completed, leading to status inquiries after the engineer finished the work.
+## Root cause
+No completion notification output existed, resulting in customers not being informed when work was finished.
+## Resolution steps
+1. Configure a completion notification output from the service order when the technical completion status is set, containing the work performed summary, parts fitted, and next service date. [INC:TRN-CS-095]
+2. Test the output content with the service manager and maintain text in customer languages. [INC:TRN-CS-095]
+3. Pilot the output with two customers and confirm the content is appropriate. [INC:TRN-CS-095]
+## Validation procedure
+Review the pilot results and gather feedback from the customers to ensure the output content is clear and appropriate. [INC:TRN-CS-095]
+## Related SOP
+[SOP:SOP-CS-02#6] Run settlement through the authorized CO service-order process, verify receiver/accounting documents and record the service completion sign-off. (IW31, IW32)",light-edits,"Correctly captures the missing completion notification and its configuration, testing and pilot. Add an explicit trigger-condition test, duplicate-notification prevention, recipient/channel verification and approval of customer-facing wording. The related settlement SOP is unrelated and should be replaced."
+5,TRN-FICO-080,FICO,"An adjustment intended for the group ledger only appeared in the legal ledger as well, which changed the statutory result and had to be corrected before the local filing.","Examined the document and the ledger group used at entry, then reviewed the ledger group configuration. The user had posted with a ledger group that contained both ledgers because its description suggested a group-only scope. Reversed the document, reposted it with the ledger group restricted to the group ledger, renamed the misleading ledger group descriptions, restricted the broad ledger group to the closing team, and reconciled both ledger results with the reporting team.","# FICO-080 Adjustment Mismatch
+## Problem statement
+An adjustment intended for the group ledger only appeared in the legal ledger, altering statutory results and necessitating correction before local filing.
+
+## Root cause
+A misleadingly named ledger group covering both ledgers was used for an adjustment intended for the group ledger only.
+
+## Resolution steps
+1. Review the recorded failure. [INC:TRN-FICO-080]
+2. Obtain the documented approval before correcting it. [SOP:SOP-FICO-04#1]
+3. Display the document in FB03 and inspect clearing status, tax and subledger impacts. [SOP:SOP-FICO-04#2]
+4. Reverse the document using FB08 and confirm the reversal reason and posting date. [SOP:SOP-FICO-04#3]
+5. Verify the reversal document links to the original and check accounting amounts, currency and period postings. [SOP:SOP-FICO-04#5]
+6. Attach the audit trail, business approval, document references and any subsequent corrected posting to the incident record. [SOP:SOP-FICO-04#6]
+
+## Validation procedure
+Ensure the corrected document accurately reflects the intended adjustment by reconciling both ledger results with the reporting team. [INC:TRN-FICO-080]
+
+## Related SOP
+[SOP:SOP-FICO-04#1] Capture the original FI document number, company code, year and reversal justification from the request and confirm the item is eligible. (FB03, FB08)
+[SOP:SOP-FICO-04#2] Display the document in FB03 and inspect clearing status, tax and subledger impacts; stop if already reversed or dependent settlements exist. (FB03, FB08)
+[SOP:SOP-FICO-04#3] Obtain the required Finance approval and confirm the appropriate reversal reason and posting date against local policy. (FB03, FB08)
+[SOP:SOP-FICO-04#4] Use FB08 or the applicable mass-reversal process only for permitted documents; do not reverse a cleared document without approved clearing reversal. (FB03, FB08)
+[SOP:SOP-FICO-04#5] Verify the reversal document links to the original, and check accounting amounts, currency and period postings for completeness. (FB03, FB08)
+[SOP:SOP-FICO-04#6] Attach the audit trail, business approval, document references and any subsequent corrected posting to the incident record. (FB03, FB08)",light-edits,"Correctly identifies the need to inspect and reverse the incorrectly scoped posting. However, the sequence should obtain Finance approval before reversal, not merely before correction in general. Include confirmation of ledger-group scope before reposting, approval for the corrected posting, and reconciliation of both ledgers."
+6,TRN-HCM-074,HCM,"A new country operation required payroll with local statutory rules, reporting and bank formats before the first payday.","Collected the statutory and policy requirements with the local payroll adviser and configured the payroll area, wage types, tax and social insurance handling, bank transfer format and the statutory reports. Ran parallel payroll against the provider calculations for two months, resolved the differences, documented the test evidence, trained the local team, and supported the first live run on site.","# HCM-074 Payroll Configuration for New Country
+## Problem statement
+A new country operation required payroll with local statutory rules, reporting and bank formats before the first payday.
+
+## Root cause
+A new country operation had no payroll configuration for local statutory rules, reporting or bank formats.
+
+## Resolution steps
+1. Collect statutory and policy requirements with the local payroll adviser and configure the payroll area, wage types, tax and social insurance handling, bank transfer format, and statutory reports. [INC:TRN-HCM-074]
+2. Run parallel payroll against provider calculations for two months to resolve differences. [INC:TRN-HCM-074]
+3. Document test evidence and train the local team. [INC:TRN-HCM-074]
+4. Support the first live run on site. [INC:TRN-HCM-074]
+
+## Validation procedure
+1. Confirm approved off-cycle payment or retro-correction reason, affected employee/payroll area, date, and current payroll control record. (SOP:HCM-06#1)
+2. Review original payroll results, applicable retro dates, and wage types; assess tax/statutory implications with Payroll. (SOP:HCM-06#2)
+3. Validate whether the selected off-cycle reason is supported by the payroll schema and company process. (SOP:HCM-06#3)
+4. Run an approved off-cycle or retro calculation in test mode and inspect gross-to-net, deductions, and differences. (SOP:HCM-06#4)
+5. Obtain Payroll/Finance sign-off and execute the authorized productive run, including bank/payment and FI integration controls. (SOP:HCM-06#5)
+6. Reconcile the additional payment or retro result to payroll registers and FI, recording employee-safe evidence and authorizers. (SOP:HCM-06#6)
+
+## Related SOP
+ Off-cycle & Retroactive Payroll",reject,"The resolution concerns implementing an entire country's payroll configuration, including statutory requirements, wage types, tax, social insurance, bank formats and reporting. The validation instead describes off-cycle and retroactive payroll. Replace it with statutory validation, two months of parallel payroll, provider reconciliation, Payroll/Finance approval, bank-format testing and first-live-run controls."
+7,TRN-IDM-049,IDM,The nightly identity job ran for hours because it processed every identity rather than the ones that had changed.,"Reviewed the job configuration and the change detection. The job evaluated the full population every night because the delta mechanism had been disabled during an earlier investigation. Restored delta processing with a periodic full run for safety, verified the results matched a full run for a week, measured the runtime reduction, and documented the schedule.","# Identity Job Runtime Issue
+## Problem statement
+The nightly identity job ran for hours, processing every identity instead of just those that had changed.
+
+## Root cause
+Delta processing had been disabled during an earlier investigation, causing the job to process the full population nightly.
+
+## Resolution steps
+1. Review the job configuration and change detection. [INC:TRN-IDM-049]
+2. Restore delta processing and schedule a periodic full run for safety. [SOP:SOP-IDM-02#3]
+3. Verify results for a week and measure runtime reduction. [INC:TRN-IDM-049]
+4. Document the new schedule. [INC:TRN-IDM-049]
+
+## Validation procedure
+Check each critical target system for completed user/privilege changes and scheduled expirations. [SOP:SOP-IDM-02#5]
+
+## Related SOP
+Identity lifecycle workflow (SOP:SOP-IDM-02)",light-edits,"Correctly identifies disabled delta processing and restoration with periodic full runs. Add comparison of delta results against full-run results, exception handling and reconciliation of target identities and privileges. Ensure the scheduling change follows identity-platform change control."
+8,TRN-MM-094,MM,"Requisitions generated from maintenance orders carried no account assignment to the maintenance order, so costs landed on a default cost centre and maintenance budgets looked unused.","Traced the requisition creation from the maintenance order operation and reviewed the account assignment derivation for externally processed operations. The operation control key created a requisition without transferring the order as account assignment because the key was configured for internal processing with external procurement. Changed the control key for external operations, corrected the open requisitions, reassigned costs already posted with finance, and briefed maintenance planners on the control key meaning.","# Requisition Account Assignment Issue
+## Problem statement
+Requisitions generated from maintenance orders lacked account assignment, leading to costs landing on a default cost centre and unused maintenance budgets.
+
+## Root cause
+The maintenance operation control key did not transfer the order as account assignment for externally procured work.
+
+## Resolution steps
+1. Trace requisition creation from the maintenance order and review account assignment derivation for externally processed operations. [INC:TRN-MM-094]
+2. Identify the maintenance operation control key configuration. [SOP:SOP-MM-06#1]
+3. Change the control key for external operations and correct open requisitions. [INC:TRN-MM-094]
+4. Reassign costs already posted with finance and brief maintenance planners. [INC:TRN-MM-094]
+5. Reproduce the error in the next authorized step to verify FI/CO postings and PO history. [INC:TRN-MM-094]
+6. Review the updated requisitions and ensure costs are correctly assigned. [INC:TRN-MM-094]
+
+## Validation procedure
+Reproduce the error in the next authorized step to verify FI/CO postings and PO history. [INC:TRN-MM-094]
+
+## Related SOP
+[SOP:SOP-MM-06#1] Identify the PO item, account assignment category, material type, cost object and intended expense or stock treatment. (ME22N, ME23N)
+[SOP:SOP-MM-06#2] Examine ME23N purchase-order item account assignment and determine which fields are mandatory for the selected category. (ME22N, ME23N)
+[SOP:SOP-MM-06#3] Confirm the appropriate cost center, internal order, WBS or asset with the business owner and check posting validity dates. (ME22N, ME23N)
+[SOP:SOP-MM-06#4] Update the PO in ME22N only if permitted by release status and downstream history; obtain renewed approvals if required. (ME22N, ME23N)
+[SOP:SOP-MM-06#5] Re-check valuation, G/L derivation, service entry or goods-receipt behavior relevant to the purchasing scenario. (ME22N, ME23N)
+[SOP:SOP-MM-06#6] Reproduce the original error in the next authorized step and verify FI/CO postings and PO history before closing. (ME22N, ME23N)",light-edits,Correctly identifies the maintenance operation control key and account-assignment issue. The validation step saying to reproduce the error should be changed to a controlled test of the corrected configuration. Add approval for control-key changes and review of existing requisitions and already-posted costs before correction.
+9,TRN-PLM-071,PLM,"Production used whichever bill of material alternative appeared first, so lot size dependent structures were ignored and material consumption was wrong for large batches.","Reviewed the alternative selection method for the material and the production versions. The selection used the alternative with the lowest number instead of the lot size ranges defined on the production versions. Corrected the selection method, verified the correct alternative for small and large lot sizes, adjusted the open orders not yet started, and briefed the planners on the lot size ranges.","# Production Lot Size Issue
+## Problem statement
+Production used the first alternative in the bill of material, ignoring lot size dependent structures and causing material consumption errors for large batches.
+
+## Root cause
+The alternative selection method used the lowest alternative number instead of the lot size ranges defined on the production versions.
+
+## Resolution steps
+1. Review the alternative selection method for the material and production versions. [INC:TRN-PLM-071]
+2. Identify configurable material and sales order/production use case, variant values, and configuration inconsistencies. [SOP:SOP-PLM-05#1]
+3. Inspect configuration profiles, BOM selection conditions, and pricing dependencies. [SOP:SOP-PLM-05#3]
+4. Reproduce the issue in CU50 or the configured product configurator using a controlled test configuration. [SOP:SOP-PLM-05#4]
+5. Correct the alternative selection method, verify the correct alternatives for small and large lot sizes, and adjust open orders not yet started. [INC:TRN-PLM-071]
+6. Brief planners on the lot size ranges and document the changes. [INC:TRN-PLM-071]
+
+## Validation procedure
+Retest required/invalid combinations, BOM explosion, and sales pricing to ensure the issue is resolved. Retain configuration trace and approval. [SOP:SOP-PLM-05#6]
+
+## Related SOP
+[SOP:SOP-PLM-05#1] Identify configurable material, sales order/production use case, variant values and the reported configuration inconsistency. (CU50, VC tools)
+[SOP:SOP-PLM-05#2] Review class type 300, characteristic assignments and object dependencies for the material in relevant VC tools. (CU50, VC tools)
+[SOP:SOP-PLM-05#3] Inspect configuration profile, BOM selection conditions and pricing dependencies where applicable. (CU50, VC tools)
+[SOP:SOP-PLM-05#4] Reproduce the issue in CU50 or the configured product configurator using a controlled test configuration. (CU50, VC tools)
+[SOP:SOP-PLM-05#5] Route approved changes to dependency/profile maintenance using engineering change control; avoid altering released configurations ad hoc. (CU50, VC tools)
+[SOP:SOP-PLM-05#6] Retest required/invalid combinations, BOM explosion and sales pricing, and retain configuration trace and approval. (CU50, VC tools)",reject,"Although the final correction step is correct, most diagnostic steps concern variant configuration, configurable materials and pricing dependencies. These are unrelated to the recorded BOM alternative-selection issue. Replace them with production-version validity, lot-size ranges, alternative BOM selection method and controlled tests covering small and large lot sizes."
+10,TRN-PP-071,PP,"A new assembly line had to be production-ready within six weeks, including work centres, routings, capacity, costing and shop floor paperwork.","Collected the requirements with the plant engineering and production leads and built the master data and configuration: work centres with capacity and activity assignment, rate routings, production versions, scheduling parameters, shop paper output and the costing links. Validated with pilot orders covering a full cycle from planning to settlement, trained the planners and supervisors, and handed over with a documented master data maintenance guide.","# Assembly Line Production Readiness
+## Problem statement
+A new assembly line required work centres, routings, capacity, and costing configuration within six weeks to be production-ready.
+
+## Root cause
+The newly installed assembly line lacked the necessary work centres, routings, capacity, and costing configuration.
+
+## Resolution steps
+1. Collaborate with plant engineering and production leads to gather requirements. [INC:TRN-PP-071]
+2. Build the master data and configuration, including work centres with capacity and activity assignment, rate routings, production versions, scheduling parameters, shop paper output, and costing links. [INC:TRN-PP-071]
+3. Validate the configuration with pilot orders covering a full cycle from planning to settlement. [INC:TRN-PP-071]
+4. Train planners and supervisors on the new system. [INC:TRN-PP-071]
+5. Hand over the documentation for master data maintenance. [INC:TRN-PP-071]
+6. Ensure production orders are created and released using the Production Order Creation & Release SOP (SOP-PP-02#1-6). [INC:TRN-PP-071, SOP:SOP-PP-02#1-6]
+
+## Validation procedure
+Confirm the production orders are in the REL status, component reservations exist, and shop-floor instructions are accurate. Record the order numbers. [INC:TRN-PP-071, SOP:SOP-PP-02#6]
+
+## Related SOP
+[SOP:SOP-PP-02#1] Collect plant, material, required quantity, production version or BOM/routing usage and requested start/end dates. (CO01, CO02)
+[SOP:SOP-PP-02#2] Validate material master, active BOM, routing, work center capacity, settlement profile and order-type/plant configuration. (CO01, CO02)
+[SOP:SOP-PP-02#3] Create the order in CO01 or inspect existing order via CO03; verify component explosion, operation dates and planned costs. (CO01, CO02)
+[SOP:SOP-PP-02#4] Check component availability and scheduling results; resolve missing parts or work-center inconsistencies before release. (CO01, CO02)
+[SOP:SOP-PP-02#5] Release the approved production order in CO02 or through the controlled collective process with production authorization. (CO01, CO02)
+[SOP:SOP-PP-02#6] Confirm order status is REL, component reservations exist and shop-floor instructions are accurate; record the order number. (CO01, CO02)",light-edits,"Accurately describes the new assembly-line configuration and pilot testing. However, the production-order creation/release SOP is supplementary rather than the core resolution. Add engineering and production master-data approval, capacity validation, costing verification, transport/change control and sign-off before production use."
+11,TRN-PS-091,PS,"A purchase order value was increased after approval without the project manager being informed, so the project budget was consumed unexpectedly.","Reviewed the release strategy behaviour on document change and the notification options. The release indicator allowed value increases without a new release. Changed the indicator so increases beyond a tolerance reset the release, configured a notification to the project manager on project order changes, tested both paths, and reviewed the changes made in the previous quarter with the project office.","# Purchase Order Value Increase Without Notification
+## Problem statement
+A purchase order value was increased after approval without the project manager being informed, leading to unexpected budget consumption.
+
+## Root cause
+The release indicator allowed post-approval value increases on project purchase orders without a new release, leading to the issue.
+
+## Resolution steps
+1. Review the release strategy behaviour on document change and notification options. [INC:TRN-PS-091]
+2. Change the release indicator so increases beyond a tolerance reset the release. [SOP:SOP-PS-03#4]
+3. Configure a notification to the project manager on project order changes. [SOP:SOP-PS-03#4]
+4. Test both paths for correctness. [INC:TRN-PS-091]
+5. Review changes made in the previous quarter with the project office. [INC:TRN-PS-091]
+
+## Validation procedure
+Re-test the system to ensure the notification is working as expected and that the budget changes are correctly reflected. [INC:TRN-PS-091]
+
+## Related SOP
+[SOP:SOP-PS-03#1] Confirm project/WBS, approved budget, controlling area, availability-control tolerance and requested transaction amount. (CJ30, CJ31)
+[SOP:SOP-PS-03#2] Review allocated/released budget and assigned values using CJ30/CJ31 or appropriate PS budget reports. (CJ30, CJ31)
+[SOP:SOP-PS-03#3] Check whether the exception is caused by wrong WBS assignment, commitments, missing release or a genuine budget overrun. (CJ30, CJ31)
+[SOP:SOP-PS-03#4] Request budget-owner approval for correction, supplement or transfer; do not disable availability control to force posting. (CJ30, CJ31)
+[SOP:SOP-PS-03#5] Execute approved budget maintenance in CJ30/CJ31 or relevant budget transaction with version/year and currency checked. (CJ30, CJ31)
+[SOP:SOP-PS-03#6] Re-test affected commitment/posting, confirm remaining budget and preserve the change/approval trail. (CJ30, CJ31)",reject,"The root cause is correctly stated, but the resolution steps do not implement it. They instead describe project budget availability control and budget supplements/transfers. Replace these with release-strategy configuration, tolerance-based release reset, project-manager notifications, change testing and retrospective review of affected purchase orders."
+12,TRN-QM-092,QM,"Inspectors attached large photographs to notifications and the attachment step frequently failed, so evidence was often missing from the record.","Reviewed the attachment configuration and the document storage settings. The maximum attachment size was lower than typical photograph sizes and no compression guidance existed. Raised the limit in agreement with the platform team, provided a simple resizing instruction for the inspectors, verified attachment of representative photographs, and monitored storage growth for a month to confirm the change was sustainable.","# Photograph Attachment Issue
+## Problem statement
+Inspectors encountered frequent failures when attaching large photographs to quality notifications, leading to missing evidence in records.
+
+## Root cause
+The attachment size limit was set below typical photograph sizes, causing silent failures.
+
+## Resolution steps
+1. Review the attachment configuration and document storage settings. [INC:TRN-QM-092]
+2. Raise the maximum attachment size limit in consultation with the platform team. [SOP:SOP-QM-03#1]
+3. Provide simple instructions for inspectors on how to resize photographs. [SOP:SOP-QM-03#1]
+4. Verify that representative photographs are correctly attached. [INC:TRN-QM-092]
+5. Monitor storage growth for a month to ensure the change is sustainable. [INC:TRN-QM-092]
+
+## Validation procedure
+1. Conduct a post-change review of quality notifications to confirm photographs are consistently attached. [INC:TRN-QM-092]
+2. Evaluate storage usage to confirm the change did not negatively impact system capacity. [INC:TRN-QM-092]
+
+## Related SOP
+[SOP:SOP-QM-03#5] Update notification actions and status in QM02 only after action owners confirm completion and evidence is attached. (QM01, QM02)",light-edits,"Correctly addresses the attachment-size limit, resizing instructions and storage monitoring. Add an approved storage-capacity assessment before raising the limit, document-storage access/security checks, and verification that attachments remain accessible on the relevant quality notifications."
+13,TRN-SD-069,SD,"A promotion offering one free unit per ten purchased had to be applied automatically, because manual entry of free items was being forgotten and customers complained.","Configured free goods determination with the inclusive and exclusive variants required by the promotion, created the condition records with validity and minimum quantity, and set the item category determination for the free item so it is not priced. Tested quantity thresholds, partial deliveries and returns, verified the margin effect with the controller, briefed the sales desk, and activated the records on the promotion start date.","# Promotion_Optimization
+## Problem statement
+A promotion offering one free unit per ten purchased had to be applied automatically due to manual entry errors and customer complaints.
+
+## Root cause
+The promotion relied on manual entry of free items, which the sales desk frequently omitted.
+
+## Resolution steps
+1. Configure free goods determination with inclusive and exclusive variants required by the promotion. [INC:TRN-SD-069]
+2. Create condition records with validity and minimum quantity. [INC:TRN-SD-069]
+3. Set item category determination for the free item so it is not priced. [INC:TRN-SD-069]
+4. Test quantity thresholds, partial deliveries, and returns. [INC:TRN-SD-069]
+5. Verify the margin effect with the controller. [INC:TRN-SD-069]
+6. Brief the sales desk on the new promotion. [INC:TRN-SD-069]
+7. Activate the promotion records on the start date. [INC:TRN-SD-069]
+
+## Validation procedure
+Review the recorded promotion failure and obtain formal credit management approval for release. [INC:TRN-SD-069]
+
+## Related SOP
+[SOP:SOP-SD-05#1] Collect the blocked sales document, credit account, customer, value, risk category and block reason. (VKM1, VKM3)
+[SOP:SOP-SD-05#2] Review sales document credit status and credit exposure with the designated credit control team using the ECC credit transactions in use. (VKM1, VKM3)
+[SOP:SOP-SD-05#3] Verify overdue items, credit limit, open orders and delivery exposure; distinguish master-data errors from actual credit risk. (VKM1, VKM3)
+[SOP:SOP-SD-05#4] Obtain formal Credit Management approval for release; never override a valid financial block merely to unblock processing. (VKM1, VKM3)
+[SOP:SOP-SD-05#5] Release only the approved document through VKM1/VKM3 or the configured credit worklist, preserving the approval reference. (VKM1, VKM3)
+[SOP:SOP-SD-05#6] Confirm document flow resumes, record who released it and note whether the credit exposure requires further action. (VKM1, VKM3)",reject,"The resolution steps correctly describe free-goods determination, but the validation and related SOP concern credit-block release. Replace credit management approval with promotion-owner and commercial/controller approval, condition-record validity checks, quantity thresholds, partial deliveries, returns and margin validation."
+14,TRN-UAM-059,UAM,"An external consultant needed temporary access, and the first proposal was to assign an internal role with full scope.","Reviewed the engagement scope with the project manager and built a time-limited role covering only the tasks and data in scope, with no access to personal or commercially sensitive data. Assigned it with a validity date matching the contract, documented the access and the review step at engagement end, verified the consultant could perform the work, and scheduled the withdrawal.","# KB-UAM-059
+## Problem statement
+An external consultant needed temporary access, but a full-scope internal role was initially proposed. No scoped role existed for external consultants.
+
+## Root cause
+No scoped role existed for external consultants, leading to the proposal of an internal full-scope role.
+
+## Resolution steps
+1. Review the recorded failure. [INC:TRN-UAM-059]
+2. Consult with the project manager to define the engagement scope. [SOP:SOP-UAM-02#1]
+3. Build a time-limited role covering only the tasks and data in scope, with no access to personal or commercially sensitive data. [SOP:SOP-UAM-02#2]
+4. Assign the role with a validity date matching the contract. Document the access and the review step at engagement end. [SOP:SOP-UAM-02#3]
+5. Verify the consultant can perform the work. Schedule the withdrawal of access. [SOP:SOP-UAM-02#4]
+6. Retest the original action and unrelated access denial. Record trace closure and access-request reference. [SOP:SOP-UAM-02#5]
+
+## Validation procedure
+Verify the consultant can perform the work as assigned, and that access is correctly withdrawn at the end of the engagement. [SOP:SOP-UAM-02#6]
+
+## Related SOP
+ Missing Authorization Analysis (SU53/ST01)",light-edits,"Correctly identifies scoped, time-limited consultant access and withdrawal. Add formal access-owner approval, segregation-of-duties checks, least-privilege testing and an explicit confirmation that access is actually withdrawn at contract end. The unrelated original-action retest should not substitute for an access review."
+15,TRN-WM-086,WM,"An urgent customer order had to be picked and despatched within the hour, but it joined the normal pick queue and nearly missed the carrier.","Reviewed the prioritisation options and the queue configuration. All work carried the same priority. Configured transfer order priority driven by the delivery priority and shipping condition, so rush orders surface at the top of the operator queue, tested with a live rush order, briefed the supervisors on the priority logic, and monitored the next week of urgent orders.","# WM-086 Urgent Order Priority Fix
+## Problem statement
+An urgent customer order had to be picked and dispatched within the hour, but it joined the normal pick queue and nearly missed the carrier.
+
+## Root cause
+Warehouse tasks carried no priority, so urgent orders were worked in the same sequence as routine ones.
+
+## Resolution steps
+1. Reviewed the prioritisation options and the queue configuration. All work carried the same priority. Configured transfer order priority driven by the delivery priority and shipping condition, so rush orders surface at the top of the operator queue, tested with a live rush order. [INC:TRN-WM-086]
+2. Briefed the supervisors on the priority logic. [INC:TRN-WM-086]
+3. Monitored the next week of urgent orders to ensure the new priority logic was working as expected. [INC:TRN-WM-086]
+
+## Validation procedure
+1. Checked the transfer order creation and confirmation process to ensure the new priority logic was correctly implemented. (SOP-SOP-WM-01#1)
+2. Verified that urgent orders were now being processed at the top of the operator queue. (SOP-SOP-WM-01#1)
+3. Confirmed that the supervisors were briefed on the new priority logic. (SOP-SOP-WM-01#4)
+
+## Related SOP
+[SOP:SOP-WM-01#1] Collect warehouse number, transfer requirement/delivery reference, movement type, material, bin and requested warehouse quantity. (LT01, LT03, LT12)
+[SOP:SOP-WM-01#2] Check quant/stock status in LS24/LX03 and existing open transfer orders to prevent duplicate movements. (LT01, LT03, LT12)
+[SOP:SOP-WM-01#3] Review source and destination storage type, interim bin, movement-type settings and available stock for the business process. (LT01, LT03, LT12)
+[SOP:SOP-WM-01#4] Create the appropriate transfer order via LT01/LT03 or the configured reference-driven transaction after picker/supervisor approval. (LT01, LT03, LT12)
+[SOP:SOP-WM-01#5] Perform physical warehouse movement and confirm the TO in LT12 or the approved RF process, recording quantity differences. (LT01, LT03, LT12)
+[SOP:SOP-WM-01#6] Reconcile TO status and bin stock with WM/IM stock; investigate open differences and attach TO number. (LT01, LT03, LT12)",light-edits,"Correctly describes priority-driven transfer orders and monitoring. The validation SOP mostly concerns physical stock movement rather than priority configuration. Add tests showing urgent deliveries receive higher priority than routine deliveries, verify queue ordering and confirm that normal warehouse work is not starved. Include warehouse supervisor approval."
+16,TRN-ABAP-024,ABAP,"Exporting a custom report to a spreadsheet truncated the comment column, so users lost the information they needed most.","Reviewed the output definition and the export path. The comment field was defined with a short output length while the underlying text is longer, so the export truncated it. Widened the output field to the data length, split very long texts across export rows where the spreadsheet limit applies, tested with the longest texts present, and confirmed the result with the user group.","# ABAP-024: Custom Report Export Truncation
+## Problem statement
+Users experienced truncation of comment columns when exporting a custom report to a spreadsheet, losing critical information.
+
+## Root cause
+The output column was shorter than the underlying text field, causing the export to truncate the comment.
+
+## Resolution steps
+1. Review the recorded failure. [INC:TRN-ABAP-024]
+2. Open ST22 for the exact dump and review exception type, termination point, call stack and system fields. [SOP:SOP-ABAP-01#2]
+3. Reproduce in a test environment using masked data; check for recent transports or background jobs. [SOP:SOP-ABAP-01#3]
+4. Isolate the root cause in code, data, customizing, memory or external interface and document a proposed minimal correction. [SOP:SOP-ABAP-01#4]
+5. Implement the approved fix with defensive checks, unit-level tests and peer review; transport through QA. [SOP:SOP-ABAP-01#5]
+6. Re-run the original scenario and regression cases, confirming no new dumps and attach ST22/test evidence. [SOP:SOP-ABAP-01#6]
+
+## Validation procedure
+Test the export with the longest texts to ensure the comment column is not truncated. [INC:TRN-ABAP-024]
+
+## Related SOP
+[SOP:SOP-ABAP-01#1] Collect failing transaction, user, timestamp, program and termination description; preserve the business input context. (ST22)",reject,"The root cause is an output field-length mismatch, but the resolution procedure is a generic ABAP short-dump investigation. Replace ST22-focused steps with output structure inspection, underlying field-length comparison, export-format limits, controlled code correction, testing with maximum-length comments and user acceptance."
+17,TRN-BW-011,BW,"Records rejected into the error stack were never reprocessed, so the warehouse was quietly missing data and the totals drifted from the source month by month.","Reviewed the error stack content and the handling configured in the transfer process. Records were written to the stack with no follow-up step or monitoring. Analysed the rejected records by error type, corrected the master data causing most of them, reprocessed the stack for the open periods, reconciled the totals with the source, and added error stack monitoring to the daily operations check.","# BW-011 Error Stack Reconciliation
+## Problem statement
+Records rejected into the error stack were never reprocessed, causing the warehouse to miss data and totals to drift over time.
+
+## Root cause
+Rejected records accumulated in the error stack with no reprocessing step or monitoring.
+
+## Resolution steps
+1. Review the error stack content and the transfer process handling. [INC:TRN-BW-011]
+2. Analyse rejected records by error type. [INC:TRN-BW-011]
+3. Correct master data causing most errors. [INC:TRN-BW-011]
+4. Reprocess the error stack for open periods. [INC:TRN-BW-011]
+5. Reconcile totals with the source data. [INC:TRN-BW-011]
+6. Add error stack monitoring to daily operations check. [INC:TRN-BW-011]
+
+## Validation procedure
+1. Compare the reconciled totals with the source data to ensure accuracy. [SOP:SOP-BW-06#5]
+2. Attach source and BW control totals, variances, and sign-off. [SOP:SOP-BW-06#6]
+
+## Related SOP
+ Define reconciliation scope, capture source extract, review process chain, compare data, correct root cause, and attach control totals.",accept,"Correctly identifies the error-stack monitoring and reprocessing gap. The steps cover error classification, master-data correction, reprocessing, source reconciliation and ongoing monitoring. Retain approval and duplicate/partial-load safeguards before reprocessing records."
+18,TRN-BASIS-012,Basis,"A sales transaction became slow for everyone, with response times of over a minute where it had previously been instant.","Reviewed the performance trace and the database statement statistics. A single statement read a large table without a suitable index because a new selection field had been added to the programme. Worked with the development and database teams to create the supporting index after measuring the benefit, verified the execution plan and the response time, and documented the index so it survives future rebuilds.","# Slow Sales Transaction Response
+## Problem statement
+A sales transaction became slow, with response times exceeding a minute, where it previously responded instantly.
+
+## Root cause
+A programme change introduced a selection with no supporting index, causing the statement to scan a large table.
+
+## Resolution steps
+1. Review the performance trace and database statement statistics. [INC:TRN-BASIS-012]
+2. Work with development and database teams to create a supporting index. [SOP:SOP-BASIS-05#3]
+3. Measure the benefit of the index and verify the execution plan. [INC:TRN-BASIS-012]
+4. Document the index to ensure it survives future rebuilds. [SOP:SOP-BASIS-05#6]
+
+## Validation procedure
+Re-measure response time and work-process health against the baseline. Archive the diagnosis, change ticket, and recurrence actions. [SOP:SOP-BASIS-05#6]
+
+## Related SOP
+[SOP:SOP-BASIS-05#1] Record response-time symptoms, affected transaction, user scope, instance and start/end times of degradation. (ST03N, SM50, SM66)
+[SOP:SOP-BASIS-05#2] Check workload and response-time components in ST03N, work processes in SM50/SM66 and system log SM21. (ST03N, SM50, SM66)
+[SOP:SOP-BASIS-05#3] Correlate expensive SQL, memory/CPU, RFC, locks and database alerts with the exact incident window. (ST03N, SM50, SM66)
+[SOP:SOP-BASIS-05#4] Identify a bottleneck with Basis/DBA/application owners and prioritize a reversible, approved remediation over speculative parameter changes. (ST03N, SM50, SM66)
+[SOP:SOP-BASIS-05#5] Apply the controlled fix or capacity adjustment, monitoring affected services and standard health indicators. (ST03N, SM50, SM66)",light-edits,"Correctly identifies the missing database index and includes performance measurement. Add SQL trace and execution-plan evidence before proposing an index, assessment of index maintenance and storage overhead, DBA/development approval, testing in QA and controlled production implementation."
+19,TRN-CS-011,CS,"Service orders could not be scheduled or dispatched because the operations had no work centre, so the planning board showed nothing for the field team.","Reviewed the order type default values and the task list used at order creation. Orders created without a task list had no work centre default, so operations were created empty. Maintained the default work centre in the order type parameters per planning plant, corrected the open orders, verified they appeared on the planning board, and recommended task lists for the standard service types.","# Service Order Work Centre Issue
+## Problem statement
+Service orders could not be scheduled or dispatched due to missing work centres, causing the planning board to show nothing for the field team.
+
+## Root cause
+Service order types had no default work centre, resulting in manually created operations without work centres, leading to empty orders.
+
+## Resolution steps
+1. Reviewed the order type default values and the task list used at order creation. [INC:TRN-CS-011]
+2. Identified the issue in the order type parameters per planning plant and corrected the default work centre. [SOP:SOP-CS-02#1]
+3. Verified the open orders appeared on the planning board after the correction. [INC:TRN-CS-011]
+4. Recommended task lists for standard service types to ensure future orders have work centres. [SOP:SOP-CS-02#6]
+
+## Validation procedure
+1. Ran the settlement process through the authorized CO service-order process to ensure all documents were correctly recorded. [SOP:SOP-CS-02#6]
+2. Checked the planning board to confirm orders now show work centres for the field team. [INC:TRN-CS-011]
+
+## Related SOP
+[SOP:SOP-CS-02#1] Identify service notification/order, equipment, repair scope, customer agreement and relevant accounting object. (IW31, IW32)
+[SOP:SOP-CS-02#2] Review service order in IW33, including operations, external services, components, planned cost and current system status. (IW31, IW32)
+[SOP:SOP-CS-02#3] Confirm responsible work center, settlement profile, business partner and billing relevance with Service and Finance owners. (IW31, IW32)
+[SOP:SOP-CS-02#4] Create/change order in IW31/IW32 only with approved job scope; release after capacity and spare-parts checks. (IW31, IW32)
+[SOP:SOP-CS-02#5] Record work confirmations, parts consumption and completion status using approved service execution steps. (IW31, IW32)
+[SOP:SOP-CS-02#6] Run settlement through the authorized CO service-order process, verify receiver/accounting documents and record the service completion sign-off. (IW31, IW32)",light-edits,Correctly identifies the missing default work centre and correction of open service orders. The settlement validation is unrelated to scheduling. Replace it with checks that newly created and existing operations contain the correct work centre and appear on the planning board. Include planning-plant-specific validation.
+20,TRN-FICO-015,FICO,"The dunning run skipped a group of overdue customers, so no reminder letters were issued for three weeks. Credit control noticed the gap when the overdue report showed items past the final reminder stage with no dunning history.","Examined the dunning proposal log and the customer master dunning data for the skipped accounts. The accounts carried a dunning block that had been applied during a disputed delivery and not reviewed afterwards, and some also lacked a dunning procedure in the company code segment. Removed the obsolete blocks after confirmation from credit control, assigned the standard dunning procedure where it was missing, repeated the dunning run for the affected accounts, and introduced a weekly report that lists active dunning blocks older than thirty days.","# Dunning Run Issue Resolution
+## Problem statement
+The dunning run skipped overdue customers, resulting in no reminder letters for three weeks. Credit control noticed gaps in the overdue report.
+
+## Root cause
+Dunning blocks applied during a delivery dispute were not reviewed, and some customers lacked a dunning procedure in the company code segment.
+
+## Resolution steps
+1. Review the dunning proposal log and customer master dunning data for the skipped accounts. [INC:TRN-FICO-015]
+2. Confirm close scope, company codes, fiscal period, and dependent ledgers; publish a dated checklist. [SOP:SOP-FICO-02#1]
+3. Check subledger feeds, parked items, and interface jobs for completion or exceptions. [SOP:SOP-FICO-02#2]
+4. Reconcile AP, AR, and asset subledgers with the G/L using approved reports; investigate material differences. [SOP:SOP-FICO-02#3]
+5. Run accruals, recurring postings, exchange-rate valuation, and depreciation activities in the controlled sequence. [SOP:SOP-FICO-02#4]
+6. Review trial balance, open-item clearing, profit center/cost center postings, and intercompany balances with Finance owners. [SOP:SOP-FICO-02#5]
+7. Produce closing reports and obtain controller sign-off; lock down posting periods as approved. [SOP:SOP-FICO-02#6]
+## Validation procedure
+Review the reconciled subledgers and closing reports for accuracy, ensuring no material differences remain. [INC:TRN-FICO-015]
+
+## Related SOP
+[SOP:SOP-FICO-02#3] Reconcile AP, AR and asset subledgers with the G/L using approved reports; investigate material differences before proceeding. (FBD1, F.14)",reject,"The incident concerns dunning blocks and missing customer dunning procedures, but the draft provides a generic financial-close procedure. Replace it with proposal-log inspection, customer master review, credit-control approval before removing blocks, assignment of missing dunning procedures, rerun for affected accounts and weekly monitoring of old dunning blocks."
