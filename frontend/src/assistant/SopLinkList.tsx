@@ -61,4 +61,4 @@ export function SopLinkList({ sops, label, empty, titles, onOpenSource }: {
 export const TOPIC_MATCH =
   'How close this procedure’s text is to the question, 0.00 to 1.00. It says the '
   + 'topics are near each other, not that the procedure answers the question. '
-  + 'Anything under about 0.42 is treated as not covered.'
+  + 'Anything under about 0.38 is treated as not covered.'

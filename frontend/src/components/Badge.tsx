@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+﻿import type { ReactNode } from 'react'
 
 /**
  * A boxed marker in the pre-printed voice. 'stamp' is the handstamp the form
@@ -22,7 +22,7 @@ export function Badge({ tone = 'plain', title, children }: {
   return (
     <span
       title={title}
-      className={`inline-block border px-[6px] py-[1px] text-[11px] font-semibold
+      className={`inline-block rounded-md border px-[6px] py-[1px] text-[11px] font-semibold
         uppercase tracking-[0.1em] whitespace-nowrap ${TONES[tone]}`}
     >
       {children}

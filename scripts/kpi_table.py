@@ -34,6 +34,30 @@ def render(metrics: dict[str, Any]) -> str:
     verdict = {True: "GO", False: "NO-GO", None: "awaiting SME grades"}[decision["pass"]]
     lines.extend(["", f'Go/no-go: **{verdict}**; {cell(decision.get("met_count"))} of 6 met. '
                   f'Rule: {cell(decision["rule"])}.'])
+    for item in metrics["kpis"]:
+        old = item.get("superseded")
+        if old and item.get("value") is None:
+            # A re-export replaced the graded answers. The KPI waits on new grades;
+            # the old result stays visible, pass or fail, so nothing is hidden.
+            verdict = {True: "met", False: "missed", None: "undecided"}[old.get("pass")]
+            figure = "n/a" if old.get("value") is None else f'{old["value"]:.1%}'
+            unsafe = (f', {old["unsafe_count"]} answer graded unsafe'
+                      if old.get("unsafe_count") else "")
+            lines.extend(["", f'{item["id"].upper()}: awaiting SME grades on the current '
+                          f'answers. The previous SME result, {figure} ({verdict}, '
+                          f'n={old.get("n")}{unsafe}, `{old.get("file")}`), judged answers '
+                          "the pipeline no longer produces and is kept on record, not "
+                          "counted."])
+        elif old:
+            lines.extend(["", f'{item["id"].upper()}: {item.get("note", "")}.'])
+    stale = [item["id"].upper() for item in metrics["kpis"] if item.get("grades_stale")]
+    if stale:
+        # A human graded an answer the pipeline no longer produces. The number is still
+        # published as graded; this says what it is a measurement of.
+        lines.extend(["", f'{", ".join(stale)}: the SME grades behind this value describe '
+                      "answers the pipeline no longer produces. The value is reported as "
+                      "graded and is not a measurement of the current pipeline; "
+                      "re-export and re-grade before quoting it."])
     return "\n".join(lines)
 
 

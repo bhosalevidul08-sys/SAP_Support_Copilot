@@ -401,3 +401,66 @@ def test_metrics_reads_canonical_report(client: TestClient) -> None:
     response = client.get('/api/metrics')
     assert response.status_code == 200
     assert response.json() == read_metrics()
+
+
+# --------------------------------------------------------------------------- warm-up
+
+
+def test_warm_up_is_off_unless_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It is a demo convenience: the dev server and the test suite stay lazy."""
+    from app.config import Settings
+
+    monkeypatch.delenv("WARM_UP", raising=False)
+    monkeypatch.delenv("DEMO", raising=False)
+    assert Settings().warm_up is False
+    monkeypatch.setenv("DEMO", "1")
+    assert Settings().warm_up is True
+    monkeypatch.setenv("WARM_UP", "0")
+    assert Settings().warm_up is False
+
+
+def test_warm_up_reports_each_stage_and_never_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A warm-up that could break startup would be worse than a cold first answer."""
+    from app import llm, main
+
+    calls: list[str] = []
+
+    class Stub:
+        def chat(self, messages: object, **kwargs: object) -> str:
+            calls.append(str(kwargs.get("use_cache")))
+            return "OK"
+
+    monkeypatch.setattr(llm, "get_llm", lambda: Stub())
+    timings = main.warm_up_blocking()
+    assert set(timings) == {"incidents", "embed_model", "routing", "llm"}
+    assert all(value >= 0 for value in timings.values())
+    # The cache is bypassed on purpose: a cache hit would answer without ever reaching
+    # Ollama, so the model would not become resident.
+    assert calls == ["False"]
+
+    def unreachable() -> None:
+        raise RuntimeError("Ollama is not reachable")
+
+    monkeypatch.setattr(llm, "get_llm", unreachable)
+    degraded = main.warm_up_blocking()
+    assert "llm" not in degraded and "routing" in degraded
+
+
+def test_warm_up_loads_the_encoder_rather_than_encoding_a_cached_string(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every text the warm-up could encode is already SHA-1 cached on disk.
+
+    Encoding one would hit that cache and never construct the SentenceTransformer,
+    leaving the most expensive lazy singleton for the first real request -- which is
+    what the first version of this did, returning in 0.287 s with MiniLM still cold.
+    """
+    from app import embed, llm, main
+
+    loaded: list[str] = []
+    monkeypatch.setattr(embed, "get_model", lambda: loaded.append("model"))
+    monkeypatch.setattr(llm, "get_llm", lambda: None)
+    main.warm_up_blocking()
+    assert loaded == ["model"]

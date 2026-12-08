@@ -12,34 +12,81 @@ const metrics = JSON.parse(readFileSync(
   new URL('../../backend/eval/results/metrics.json', import.meta.url), 'utf-8'),
 ) as Record<string, unknown>
 
+/**
+ * Walk a dotted path through the raw JSON, independently of the helpers under test.
+ * Expected values are read from metrics.json through this rather than typed in, so
+ * the tests check the reading logic and survive every re-run of the evaluations.
+ */
+function raw(path: string): unknown {
+  return path.split('.').reduce<unknown>((node, key) =>
+    node !== null && typeof node === 'object'
+      ? (node as Record<string, unknown>)[key] : undefined, metrics)
+}
+const rawNumber = (path: string): number | null => {
+  const value = raw(path)
+  return typeof value === 'number' ? value : null
+}
+/** The canonical `metrics.kpis` entry for one KPI, as import_grades wrote it. */
+const canonicalKpi = (id: string): Record<string, unknown> | undefined =>
+  (raw('kpis') as Record<string, unknown>[] | undefined)?.find(entry => entry.id === id)
+
+const SME_PATHS = ['retrieval.sme_hit_rate', 'resolution.useful_rate',
+  'kb.accept_rate', 'chatbot.sme_correct_rate']
+
 test('a missing section reads as null, never as zero', () => {
-  assert.equal(num(metrics, 'retrieval.sme_hit_rate'), null)
-  assert.equal(num(metrics, 'resolution.useful_rate'), null)
-  assert.equal(num(metrics, 'kb.accept_rate'), null)
-  assert.equal(num(metrics, 'chatbot.sme_correct_rate'), null)
+  // Whatever the file holds, a value is read as exactly that value or as null.
+  for (const path of SME_PATHS) assert.equal(num(metrics, path), rawNumber(path), path)
+  // Sections that do not exist read as null, never as zero.
+  for (const path of SME_PATHS) assert.equal(num({}, path), null, path)
   assert.equal(num(undefined, 'anything.at.all'), null)
   assert.equal(num(metrics, 'routing'), null, 'an object is not a number')
   assert.equal(percent(null), '—')
 })
 
-test('the two routing KPIs resolve, and report their targets as missed', () => {
+test('the six KPIs resolve to what metrics.json records, gated by graded rows', () => {
   const kpis = resolveKpis(metrics)
   assert.equal(kpis.length, 6)
   const [kpi1, kpi2] = kpis
-  assert.equal(kpi1.value, 0.8103)
+  // The two routing KPIs: the canonical value, which eval_routing also records.
+  assert.equal(kpi1.value, canonicalKpi('kpi1')?.value)
+  assert.equal(kpi1.value, rawNumber('routing.module.overall.accuracy'))
   assert.equal(kpi1.target, 0.85)
-  assert.equal(kpi1.pass, false)
-  assert.equal(kpi1.n, 195)
-  assert.equal(kpi2.value, 0.4)
-  assert.equal(kpi2.pass, false)
-  assert.equal(kpi2.n, 150)
-  // The four waiting on a grader carry a command instead of a figure.
+  assert.equal(kpi1.pass, (kpi1.value ?? 0) >= 0.85)
+  assert.equal(kpi1.n, rawNumber('routing.module.overall.n'))
+  assert.equal(kpi2.value, canonicalKpi('kpi2')?.value)
+  assert.equal(kpi2.value, rawNumber('routing.cascade.team.model.accuracy'))
+  assert.equal(kpi2.pass, canonicalKpi('kpi2')?.pass)
+  assert.equal(kpi2.n, rawNumber('routing.cascade.team.model.n'))
+  // An SME KPI has a figure only when its sheet carries graded rows; otherwise it
+  // carries a command instead of a figure.
+  const sheet: Record<string, string> = {
+    kpi3: 'retrieval', kpi4: 'resolution', kpi5: 'kb', kpi6: 'chatbot' }
   for (const kpi of kpis.slice(2)) {
-    assert.equal(kpi.value, null, kpi.id)
-    assert.equal(kpi.pass, null, kpi.id)
-    assert.ok(kpi.command.includes('python -m eval.'), kpi.id)
+    const graded = rawNumber(`grade_import.sheets.${sheet[kpi.id]}.n_graded`) ?? 0
+    if (graded === 0) {
+      assert.equal(kpi.value, null, kpi.id)
+      assert.equal(kpi.pass, null, kpi.id)
+      assert.ok(kpi.command.includes('python -m eval.'), kpi.id)
+    } else {
+      assert.equal(kpi.value, canonicalKpi(kpi.id)?.value, kpi.id)
+      assert.equal(kpi.pass, canonicalKpi(kpi.id)?.pass ?? null, kpi.id)
+    }
   }
-  assert.deepEqual(kpiTally(kpis), { measured: 2, passed: 0 })
+  const measured = kpis.filter(kpi => kpi.value !== null)
+  assert.deepEqual(kpiTally(kpis), {
+    measured: measured.length, passed: measured.filter(kpi => kpi.pass).length })
+})
+
+test('a superseded SME result stays on the tile while the KPI awaits new grades', () => {
+  const fixture = {
+    kpis: [{ id: 'kpi5', value: null, pass: null, n: 0,
+      superseded: { file: 'kb_drafts_20.csv', value: 0.65, pass: false, n: 20 } }],
+    grade_import: { sheets: { kb: { n_graded: 0 } } },
+  }
+  const kpi5 = resolveKpis(fixture).find(kpi => kpi.id === 'kpi5')
+  assert.equal(kpi5?.value, null, 'superseded grades are not the current figure')
+  assert.equal(kpi5?.pass, null)
+  assert.deepEqual(kpi5?.superseded, { value: 0.65, pass: false, file: 'kb_drafts_20.csv' })
 })
 
 test('a canonical metrics.kpis entry wins once the sheet has been graded', () => {
@@ -69,7 +116,8 @@ test('an ungraded SME KPI stays null however metrics.kpis is filled in', () => {
   assert.equal(kpi6?.pass, null, 'nothing was judged, so nothing was missed')
   assert.equal(kpi6?.n, null)
   // And the sheet going missing entirely reads the same way as zero graded.
-  const absent = { ...metrics, kpis: [{ id: 'kpi6', value: 0.4, pass: false, n: 30 }] }
+  const absent = { ...metrics, grade_import: undefined,
+    kpis: [{ id: 'kpi6', value: 0.4, pass: false, n: 30 }] }
   assert.equal(resolveKpis(absent).find(kpi => kpi.id === 'kpi6')?.value, null)
 })
 
@@ -101,12 +149,19 @@ test('the four cascade stages read with their baselines and their targets', () =
   const rows = stageRows(metrics)
   assert.deepEqual(rows.map(row => row.stage),
     ['Module', 'Destination', 'Tier', 'Exact team'])
-  assert.equal(rows[0].model, 0.8103)
+  assert.equal(rows[0].model, rawNumber('routing.module.overall.accuracy'))
   assert.equal(rows[0].target, 0.85)
-  assert.equal(rows[0].majority, 0.0615)
-  assert.equal(rows[3].model, 0.4)
+  assert.equal(rows[0].majority, rawNumber('routing.module.baselines.majority.accuracy'))
+  for (const [index, stage] of [[1, 'destination'], [2, 'tier']] as const) {
+    assert.equal(rows[index].model, rawNumber(`routing.cascade.${stage}.model.accuracy`))
+    assert.equal(rows[index].tfidf,
+      rawNumber(`routing.cascade.${stage}.baselines.tfidf_lr.accuracy`))
+  }
+  assert.equal(rows[3].model, rawNumber('routing.cascade.team.model.accuracy'))
   assert.equal(rows[3].target, 0.6)
-  assert.equal(rows[3].tfidf, 0.4067, 'the team stage uses the cascade baseline')
+  assert.equal(rows[3].tfidf,
+    rawNumber('routing.cascade.team.baselines.tfidf_lr_cascade.accuracy'),
+    'the team stage uses the cascade baseline')
   assert.deepEqual(stageRows({}), [])
 })
 
@@ -157,9 +212,17 @@ test('retrieval reads its three thresholds in order, and the newest run', () => 
 
 test('the heatmap ramp advertises only the bands the data actually uses', () => {
   const grid = confusion(metrics, 'routing.module.confusion_matrix')
-  // The largest off-diagonal count in this corpus is 2, so a three-swatch
-  // legend would show a shade no cell on screen carries.
-  assert.deepEqual(rampLevels(grid?.matrix ?? []), [1, 2])
+  // The legend's bands are the distinct off-diagonal counts the shipped matrix
+  // actually holds (at most three), so it never shows a shade no cell carries.
+  const matrix = raw('routing.module.confusion_matrix.matrix') as number[][]
+  const present = [...new Set(matrix.flatMap((row, y) =>
+    row.filter((count, x) => x !== y && count > 0)))].sort((a, b) => a - b)
+  const levels = rampLevels(grid?.matrix ?? [])
+  assert.ok(levels.length <= 3)
+  assert.ok(levels.every(level => present.includes(level)))
+  assert.equal(levels[0], present[0])
+  assert.equal(levels.at(-1), present.at(-1))
+  if (present.length <= 3) assert.deepEqual(levels, present)
   assert.equal(bandOf(1, [1, 2]), 0)
   assert.equal(bandOf(2, [1, 2]), 1)
   // The diagonal never enters the ramp, however large it is.

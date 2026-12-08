@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { applyTheme, nextTheme, readTheme, writeTheme } from '../theme'
 import type { Theme } from '../theme'
@@ -9,7 +9,14 @@ const WORDS = { system: 'System', light: 'Light', dark: 'Dark' } as const
 /** One control cycling system → light → dark, the override persisted. */
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(() => readTheme())
-  useEffect(() => { applyTheme(theme) }, [theme])
+  useEffect(() => {
+    applyTheme(theme)
+    if (theme !== 'system') return
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const sync = () => applyTheme(theme)
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [theme])
 
   const Icon = ICONS[theme]
   const next = nextTheme(theme)

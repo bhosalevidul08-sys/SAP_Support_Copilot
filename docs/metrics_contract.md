@@ -174,3 +174,18 @@ Scripts: `scripts/build_unified.py`, `scripts/batch_kb.py` (plus generated
 `export_grading.py`, `import_grades.py`, or `run_all.py` exists yet.
 
 Future metrics producers must match these consumers without editing the frontend.
+
+## P9z addendum (2026-11-27)
+
+- `chatbot` now holds the **fresh held-out set** `data/chatbot_heldout_v2.csv`
+  (`question_set: "heldout_v2"`, frozen; SHA-256 in `data/chatbot_heldout_v2.freeze.json`).
+  It is the KPI 6 section; its SME sheet is `grading/chatbot_heldout_v2_33.csv`.
+- `chatbot_test33` holds the original 33-question set (`question_set: "test33"`), kept as a
+  regression read with its legacy SME grades of superseded answers. KPI 6 does not read it.
+- `chatbot.grounded_with_3_cited_steps` is an automatic format signal, like
+  `keyword_pass_rate`: internal only, never KPI 6. `kpis[5].value` is
+  `chatbot.sme_correct_rate` or null; there is no keyword fallback.
+- Any SME section may carry `sme_file` (the sheet the figures were read from) and
+  `superseded: {file, n_graded, <rate>, reason}` when a re-export replaced the graded
+  answers. The matching `kpis[i]` then has `value: null`, `pass: null` and
+  `superseded: {file, value, n, pass}`; the dashboard shows it on the tile.

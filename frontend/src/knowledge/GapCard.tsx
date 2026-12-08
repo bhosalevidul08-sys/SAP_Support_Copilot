@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+﻿import { useNavigate } from 'react-router-dom'
 import type { GetResponse } from '../api/client'
 import { Badge } from '../components/Badge'
 import type { SourceTarget } from '../components/CitationChip'
@@ -31,7 +31,7 @@ export function GapCard({ cluster, threshold, onOpenSource }: {
        edge, never a filled red ground. Four non-colour carriers say the same
        thing -- the badge word, the heading clause, the figure's "below the
        threshold" note, and the gaps-first ordering. */
-    <li className={`border border-rule-2 bg-sheet px-[11px] py-[9px]
+    <li className={`rounded-xl border border-rule bg-sheet p-4
       ${gap ? 'border-l-2 border-l-stamp' : ''}`}>
       <div className="flex items-start gap-[9px]">
         <h3 className="min-w-0 flex-1 text-[15px] leading-[1.35]">
@@ -81,6 +81,9 @@ export function GapCard({ cluster, threshold, onOpenSource }: {
         </div>
       </dl>
 
+      <meter className="coverage-meter my-2 w-full" aria-label="Closest SOP similarity"
+        min={0} max={1} low={threshold} optimum={1}
+        value={Math.max(0, cluster.best_sop_similarity)} />
       <div className="flex items-baseline gap-[8px] pt-[6px] pb-[2px]">
         <p className="lab flex-1">Three incidents nearest the centre</p>
         <p className="lab" title={SIMILARITY_TOOLTIP}>To centre</p>

@@ -28,8 +28,14 @@ from typing import Any, Mapping, Sequence
 #: citation.
 TAG = re.compile(r"\[(INC|SOP):([A-Za-z0-9\-]+)(?:#(\d+))?\]")
 
-#: A numbered step: ``1. do the thing`` or ``2) do the other thing``.
-_STEP = re.compile(r"^(\d{1,2})\s*[.)]\s*(.*)$")
+#: A numbered step: ``1. do the thing``, ``2) do the other thing``, or ``Step 3: ...``.
+#: The ``Step N:`` form is what qwen2.5:3b writes under ``chat-v2``: 24 of 35 generated
+#: validation answers opened with it and none parsed, so chat answers reached the
+#: Assistant screen with no per-step grounding at all. A bare ``N:`` is deliberately not
+#: a step -- "10:30 the job failed" is a time, not step 10.
+_STEP = re.compile(
+    r"^(?:\d{1,2}\s*[.)]|step\s+\d{1,2}\s*[:.)-])\s*(?P<text>.*)$", re.IGNORECASE
+)
 
 #: One of the three section headers, with any markdown emphasis the model added.
 _HEADER = re.compile(r"^[*_#>\s-]*(summary|steps|verify)\s*[*_]*\s*:\s*(.*)$", re.IGNORECASE)
@@ -189,7 +195,7 @@ def parse_answer(text: str, context: Any) -> dict[str, Any]:
                 else:
                     # "Steps: 1. do the thing" -- drop the number, it is re-derived.
                     inline = _STEP.match(remainder)
-                    raw_steps.append(inline.group(2).strip() if inline else remainder)
+                    raw_steps.append(inline.group("text").strip() if inline else remainder)
             continue
 
         step = _STEP.match(stripped_line)
@@ -197,7 +203,7 @@ def parse_answer(text: str, context: Any) -> dict[str, Any]:
             # A numbered line is a step wherever it appears: models routinely omit the
             # "Steps:" header and go straight from the summary to "1.".
             section = "steps"
-            raw_steps.append(step.group(2).strip())
+            raw_steps.append(step.group("text").strip())
             continue
 
         if section == "summary":
@@ -259,6 +265,9 @@ def validate_markdown(text: str, context: Any) -> dict[str, Any]:
     section = re.search(
         r'^## Resolution steps\s*$([\s\S]*?)(?=^## |\Z)', cleaned, re.MULTILINE)
     actions = section.group(1) if section else cleaned
-    numbered = '\n'.join(line for line in actions.splitlines() if _STEP.match(line))
+    # Decoration is dropped before matching, as parse_answer does, so "**Step 2:**" is
+    # recognised here too rather than filtered out before parsing ever sees it.
+    numbered = '\n'.join(line for line in actions.splitlines()
+                         if _STEP.match(_DECORATION.sub('', line).strip()))
     parsed = parse_answer(numbered, known)
     return {**parsed, 'answer': cleaned, 'citations': citations, 'stripped_count': dropped}

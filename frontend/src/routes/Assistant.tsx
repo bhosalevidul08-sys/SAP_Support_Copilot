@@ -1,3 +1,4 @@
+﻿import { useLocation } from 'react-router-dom'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSops } from '../api/hooks'
 import { Button } from '../components/Button'
@@ -18,6 +19,10 @@ import { useThread } from '../assistant/useThread'
  */
 export default function Assistant() {
   const [draft, setDraft] = useState('')
+  const [away, setAway] = useState(false)
+  const follow = useRef(true)
+  const location = useLocation()
+  const newChat = Boolean((location.state as { newChat?: boolean } | null)?.newChat)
   const thread = useThread()
   const drawer = useSourceDrawer()
   const sops = useSops()
@@ -42,26 +47,28 @@ export default function Assistant() {
     setDraft('')
     composer.current?.focus()
   }, [resetFn])
-
-  // Follow the newest turn only when the reader is already at the bottom. Setting
-  // scrollTop on every token yanked the pane roughly 45 times a second on a CPU
-  // stream and made it impossible to re-read an earlier turn mid-answer.
-  const count = thread.exchanges.length
-  const streamedText = thread.text
+  const lastNewChat = useRef('')
   useEffect(() => {
+    if (newChat && lastNewChat.current !== location.key) {
+      lastNewChat.current = location.key
+      reset()
+    }
+  }, [location.key, newChat, reset])
+
+  const count = thread.exchanges.length
+  useEffect(() => {
+    const node = pane.current
+    if (node && follow.current) node.scrollTop = node.scrollHeight
+  }, [count, thread.text, thread.streaming])
+  function jump() {
     const node = pane.current
     if (node) node.scrollTop = node.scrollHeight
-  }, [count])
-  useEffect(() => {
-    const node = pane.current
-    if (!node) return
-    if (node.scrollHeight - node.scrollTop - node.clientHeight < 48) {
-      node.scrollTop = node.scrollHeight
-    }
-  }, [streamedText])
+    follow.current = true
+    setAway(false)
+  }
 
   return (
-    <div className="pre-printed flex h-full min-h-0 gap-[11px] px-[16px] py-[13px]">
+    <div className="assistant-workspace pre-printed flex h-full min-h-0 gap-4 p-4">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-[11px]">
         <Field
           label="Conversation"
@@ -86,6 +93,11 @@ export default function Assistant() {
         >
           <div
             ref={pane}
+            onScroll={event => {
+              const node = event.currentTarget
+              follow.current = node.scrollHeight - node.scrollTop - node.clientHeight < 48
+              setAway(!follow.current)
+            }}
             /* A scrollable region needs a name and a tab stop, or a keyboard
                user can only reach it by landing on a link inside it -- and a
                long streaming answer contains none. */
@@ -114,6 +126,7 @@ export default function Assistant() {
           </div>
         </Field>
 
+        {away && <Button onClick={jump} className="self-center">Jump to latest</Button>}
         <Composer
           value={draft}
           streaming={thread.streaming}

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useGaps, useKb, useKbDraftStream } from '../api/hooks'
+import { problemUrl, useProblems } from '../api/problems'
 import { Field } from '../components/Field'
 import { useHeaderSubject } from '../components/headerSubject'
 import { SourceDrawer } from '../components/SourceDrawer'
@@ -10,32 +11,31 @@ import { ArticleList } from '../knowledge/ArticleList'
 import { DiscardPrompt } from '../knowledge/DiscardPrompt'
 import { DraftStream } from '../knowledge/DraftStream'
 import { GapsTab } from '../knowledge/GapsTab'
+import { ProblemsTab } from '../knowledge/ProblemsTab'
 import { Tabs } from '../knowledge/Tabs'
 import type { TabKey } from '../knowledge/Tabs'
-
-/**
- * The knowledge base: what the model has drafted, what a person has approved,
- * and where the procedure library has nothing at all. Three ruled sections of
- * one form rather than three screens.
- */
 export default function Knowledge() {
-  const incidentId = (useLocation().state as { draftIncidentId?: string } | null)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const incidentId = (location.state as { draftIncidentId?: string } | null)
     ?.draftIncidentId
-  const [tab, setTab] = useState<TabKey>('drafts')
+  const query = new URLSearchParams(location.search)
+  const isProblems = query.get('tab') === 'problems'
+  const problemId = isProblems ? query.get('problem') : null
+  const [articleTab, setTab] = useState<Exclude<TabKey, 'problems'>>('drafts')
+  const tab = isProblems ? 'problems' : articleTab
   const [selectedDraft, setSelectedDraft] = useState<number | null>(null)
   const [selectedApproved, setSelectedApproved] = useState<number | null>(null)
-  // The editor holds typed text in local state, so leaving it discards the
-  // edit. The screen refuses to leave silently instead.
   const [dirty, setDirty] = useState(false)
   const [blocked, setBlocked] = useState<(() => void) | null>(null)
   const drafts = useKb('draft')
   const approved = useKb('approved')
   const gaps = useGaps()
+  const problems = useProblems({ page_size: 1 })
   const drawer = useSourceDrawer()
   const discard = useRef<HTMLButtonElement | null>(null)
   const setSubject = useHeaderSubject()
   const stream = useKbDraftStream()
-
   // `start` is a fresh closure every render, so it is held in a ref and the
   // effect depends on the incident alone. A ref guard against re-running is
   // wrong here: StrictMode's simulated unmount aborts the first request, and a
@@ -44,14 +44,11 @@ export default function Knowledge() {
   const start = useRef(stream.start)
   useEffect(() => { start.current = stream.start }, [stream.start])
   useEffect(() => { if (blocked) discard.current?.focus() }, [blocked])
-  // The tab defaults to Drafts, which is where a new draft belongs, so there is
-  // nothing to switch: a navigation carrying an incident always remounts this
-  // screen from another route.
   useEffect(() => {
     if (!incidentId) return
+    setTab('drafts')
     void start.current({ incident_id: incidentId })
-  }, [incidentId])
-
+  }, [incidentId, location.key])
   // The finished draft is saved by the server and comes back in the list; select
   // it during render, so the stream hands straight over to the editor it belongs
   // in without a frame of empty panel in between.
@@ -63,24 +60,13 @@ export default function Knowledge() {
     setHandedOver(saved)
     setSelectedDraft(saved)
   }
-
   const streaming = Boolean(incidentId) && stream.status !== 'idle'
     && typeof saved !== 'number'
-
   /** Run `go`, unless there is an unsaved edit that would be thrown away. */
   const guard = useCallback((go: () => void) => {
     if (dirty) setBlocked(() => go)
     else go()
   }, [dirty])
-
-  /**
-   * Follow an article across the approve boundary.
-   *
-   * Approving used to make the document vanish: the draft list refetched
-   * without it, the editor unmounted, and the panel fell back to "choose an
-   * article" with no confirmation and keyboard focus dropped to the body. The
-   * one human act the product is built around now carries the reader with it.
-   */
   const [justApproved, setJustApproved] = useState<number | null>(null)
   const onApproved = useCallback((id: number) => {
     setDirty(false)
@@ -88,7 +74,6 @@ export default function Knowledge() {
     setJustApproved(id)
     setTab('approved')
   }, [])
-
   /** The reverse crossing: an edit clears the approval and sends it back. */
   const onReturnedToDraft = useCallback((id: number) => {
     setDirty(false)
@@ -96,42 +81,50 @@ export default function Knowledge() {
     setSelectedDraft(id)
     setTab('drafts')
   }, [])
-
   const list = tab === 'approved' ? approved : drafts
   const selectedId = tab === 'approved' ? selectedApproved : selectedDraft
   const article = useMemo(
     () => list.data?.find(item => item.id === selectedId) ?? null,
     [list.data, selectedId])
-
-  // Gaps is a different subject entirely: the header must stop naming an
-  // article the reader is no longer looking at.
   useEffect(() => {
-    setSubject(article && tab !== 'gaps'
+    setSubject(article && (tab === 'drafts' || tab === 'approved')
       ? { id: article.incident_id, note: 'drafted from' } : null)
     return () => setSubject(null)
   }, [article, tab, setSubject])
-
   const empty = !list.isPending && (list.data?.length ?? 0) === 0
   const counts: Record<TabKey, string> = {
     drafts: drafts.data ? String(drafts.data.length) : '–',
     approved: approved.data ? String(approved.data.length) : '–',
     gaps: gaps.data
       ? `${gaps.data.gap_count} of ${gaps.data.clusters.length}` : '–',
+    problems: problems.data ? String(problems.data.candidate_count) : '–',
   }
-
   return (
-    <div className="pre-printed flex h-full min-h-0 flex-col px-[16px] py-[13px]">
+    <div className="knowledge-workspace pre-printed flex h-full min-h-0 flex-col px-[16px] py-[13px]">
       <Tabs active={tab} counts={counts}
-        onSelect={next => guard(() => { setDirty(false); setTab(next) })} />
-
+        onSelect={next => guard(() => {
+          setDirty(false)
+          if (next === 'problems') {
+            if (!isProblems) navigate(problemUrl())
+          } else {
+            setTab(next)
+            if (isProblems) navigate('/knowledge')
+          }
+        })} />
       <DiscardPrompt
-        title={article?.title}
+        title={isProblems ? 'problem record' : article?.title}
         confirmRef={discard}
         onKeep={() => setBlocked(null)}
         onDiscard={blocked ? () => { const go = blocked; setBlocked(null); go() } : null}
       />
-
-      {tab === 'gaps' ? (
+      {tab === 'problems' ? <ProblemsTab selected={problemId}
+        onSelect={id => guard(() => { setDirty(false); navigate(problemUrl(id ?? undefined)) })}
+        onOpenSource={drawer.open} onDirtyChange={setDirty} guard={guard}
+        onDraftKb={id => guard(() => {
+          setDirty(false)
+          navigate('/knowledge', { state: { draftIncidentId: id } })
+        })} />
+      : tab === 'gaps' ? (
         <div
           id="panel-gaps"
           role="tabpanel"
@@ -146,7 +139,7 @@ export default function Knowledge() {
           id="panel-article"
           role="tabpanel"
           aria-labelledby={`tab-${tab}`}
-          className="flex min-h-0 flex-1 gap-[11px] pt-[11px]"
+          className="knowledge-register flex min-h-0 flex-1 gap-[11px] pt-[11px]"
         >
           <Field
             label={tab === 'approved' ? 'Approved articles' : 'Drafts'}
@@ -171,7 +164,6 @@ export default function Knowledge() {
               />
             </div>
           </Field>
-
           {streaming && incidentId ? (
             <DraftStream
               incidentId={incidentId}
@@ -200,7 +192,6 @@ export default function Knowledge() {
           )}
         </div>
       )}
-
       <SourceDrawer target={drawer.target} onClose={drawer.close} />
     </div>
   )

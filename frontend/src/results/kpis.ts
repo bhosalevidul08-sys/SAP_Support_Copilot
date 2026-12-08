@@ -29,7 +29,14 @@ export type Kpi = {
   baselineLabel: string
   /** Where that baseline is read from. */
   baselineSource?: string
+  /**
+   * An SME result that no longer counts because the answers it judged have since
+   * been replaced. Kept on screen so a re-export can never quietly hide a miss.
+   */
+  superseded?: Superseded | null
 }
+
+export type Superseded = { value: number | null; pass: boolean | null; file: string }
 
 /**
  * The six KPIs, in the order the project defines them.
@@ -106,7 +113,7 @@ const DEFINITIONS: readonly Omit<Kpi, 'value' | 'pass' | 'n' | 'baseline'>[] = [
     source: 'chatbot.sme_correct_rate',
     gradedCount: 'grade_import.sheets.chatbot.n_graded',
     waitingOn: 'Run python -m eval.eval_chatbot; then, once an SME has graded '
-      + 'backend/eval/grading/chatbot_33.csv,',
+      + 'backend/eval/grading/chatbot_heldout_v2_33.csv,',
     command: 'python -m eval.import_grades',
     baselineLabel: '',
   },
@@ -130,10 +137,16 @@ function canonical(metrics: Metrics | undefined, id: string): Partial<Kpi> | nul
     typeof entry === 'object' && entry !== null && 'id' in entry
     && (entry as { id: unknown }).id === id) as Record<string, unknown> | undefined
   if (!found) return null
+  const old = found.superseded as Record<string, unknown> | undefined
   return {
     value: typeof found.value === 'number' ? found.value : null,
     pass: typeof found.pass === 'boolean' ? found.pass : null,
     n: typeof found.n === 'number' ? found.n : null,
+    superseded: old && typeof old === 'object' ? {
+      value: typeof old.value === 'number' ? old.value : null,
+      pass: typeof old.pass === 'boolean' ? old.pass : null,
+      file: typeof old.file === 'string' ? old.file : '',
+    } : null,
   }
 }
 
@@ -146,10 +159,11 @@ export function resolveKpis(metrics: Metrics | undefined): Kpi[] {
     // null however the canonical entry is filled in.
     const graded = definition.gradedCount
       ? num(metrics, definition.gradedCount) ?? 0 : null
-    if (graded === 0) {
-      return { ...definition, value: null, n: null, pass: null, baseline: null }
-    }
     const override = canonical(metrics, definition.id)
+    if (graded === 0) {
+      return { ...definition, value: null, n: null, pass: null, baseline: null,
+        superseded: override?.superseded ?? null }
+    }
     const value = override?.value ?? num(metrics, definition.source)
     const n = override?.n ?? num(metrics, COUNTS[definition.id] ?? '')
     // `eval_routing` records its own verdict; prefer it over recomputing one.

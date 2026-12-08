@@ -1,4 +1,7 @@
-import { useMemo, useState } from 'react'
+﻿import { TableDensity } from './tableDensity'
+import { ToastRegion } from './ToastRegion'
+import { OfflineBanner } from './OfflineBanner'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Badge } from './Badge'
 import { SubjectContext } from './headerSubject'
@@ -6,6 +9,8 @@ import type { Subject } from './headerSubject'
 import { HealthIndicator } from './HealthIndicator'
 import { NavRail } from './NavRail'
 import { ThemeToggle } from './ThemeToggle'
+import { ShellCommands } from './ShellCommands'
+import { readPreference, savePreference } from '../lib/preferences'
 
 const TITLES: Record<string, string> = {
   '/': 'Triage',
@@ -24,10 +29,15 @@ export function AppShell() {
   const { pathname } = useLocation()
   const title = TITLES[pathname] ?? 'Not found'
   const [subject, setSubject] = useState<Subject>(null)
+  const [collapsed, setCollapsed] = useState(() => readPreference('rail', false))
+  const [compact, setCompact] = useState(() => readPreference('compact', false))
+  const toggleDensity = () => { savePreference("compact", !compact); setCompact(!compact) }
+  const theme = useRef<HTMLSpanElement>(null)
+  useEffect(() => { document.title = title + ' | SAP Support Copilot' }, [title])
   const setter = useMemo(() => setSubject, [])
 
   return (
-    <div className="flex h-screen min-w-[1180px] overflow-hidden">
+    <div className="app-shell" data-density={compact ? "compact" : "comfortable"}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-[6px]
@@ -36,13 +46,12 @@ export function AppShell() {
       >
         Skip to content
       </a>
-      <NavRail />
+      <NavRail collapsed={collapsed} onToggle={() => { savePreference("rail", !collapsed); setCollapsed(!collapsed) }} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[52px] flex-none items-center gap-[12px]
-          border-b border-rule-3 bg-sheet px-[16px]">
+        <header className="app-header">
           <h1 className="text-[20px] font-semibold">{title}</h1>
           {subject ? (
-            <p className="flex items-baseline gap-[7px] border-l border-rule-2
+            <p className="shell-detail flex items-baseline gap-[7px] border-l border-rule-2
               pl-[12px] text-[12.5px] text-ink-2">
               <span className="font-mono text-[13px] font-semibold text-ink">
                 {subject.id}
@@ -54,16 +63,19 @@ export function AppShell() {
           <Badge tone="accent" title="Every ticket, SOP and score in this demo is constructed.">
             Synthetic demo data
           </Badge>
-          <HealthIndicator />
-          <ThemeToggle />
+          <span className="shell-detail"><HealthIndicator /></span>
+          <ShellCommands onDensity={toggleDensity} onTheme={() => theme.current?.querySelector("button")?.click()} />
+          <span ref={theme}><ThemeToggle /></span>
         </header>
+        <OfflineBanner />
+        <ToastRegion />
         <main
           id="main-content"
           tabIndex={-1}
           className="min-h-0 flex-1 overflow-hidden outline-none"
         >
           <SubjectContext.Provider value={setter}>
-            <Outlet />
+            <TableDensity.Provider value={{ compact, toggle: toggleDensity }}><Outlet /></TableDensity.Provider>
           </SubjectContext.Provider>
         </main>
       </div>

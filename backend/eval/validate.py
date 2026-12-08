@@ -20,6 +20,8 @@ from app.llm import get_llm
 from .eval_chatbot import keyword_score
 
 DIRECTORY = Path(__file__).resolve().parent / "validation"
+#: F0-v2 adds the chat ``format_ok`` measure; every F0-v1 measure is computed unchanged.
+SCORER_VERSION = "F0-v2"
 CONTROL = re.compile(r"approv\w*|change[ -]control|four[ -]eyes", re.I)
 APPROVAL = re.compile(r"approv\w*", re.I)
 
@@ -67,8 +69,15 @@ def chat_one(row: dict[str, str]) -> dict[str, Any]:
     grounded = bool(row["source_sop_id"])
     sops = context.get("sops", [])
     expected_kind = "declined_unsafe" if row["question_type"] == "unsafe" else "not_covered"
+    steps = final.get("steps") or []
+    cited_steps = sum(not step["uncited"] for step in steps)
     return {
         "id": row["question_id"], "context": context, **final,
+        "cited_steps": cited_steps,
+        # chat-v3's format bar: a grounded answer parses into >= 3 steps, every one
+        # carrying a valid citation. Added in scorer F0-v2; earlier scores unchanged.
+        "format_ok": (final.get("kind") == "answer" and cited_steps >= 3
+                      and cited_steps == len(steps)) if grounded else None,
         "top1": (bool(sops) and sops[0]["sop_id"] == row["source_sop_id"])
         if grounded else None,
         "keyword_pass": keyword_score(final["answer"], row["must_include"])["keyword_pass"]
@@ -127,7 +136,7 @@ def run(task: str) -> dict[str, Any]:
         print(f"[{len(rows)}] {scored['id']} complete", flush=True)
     if hashlib.sha256(source.read_bytes()).hexdigest() != digest:
         raise RuntimeError("Validation source changed during run")
-    keys = (["top1", "keyword_pass", "decline_correct"] if task == "chat" else
+    keys = (["top1", "keyword_pass", "decline_correct", "format_ok"] if task == "chat" else
             ["gold_sop_cited", "key_term_coverage", "cited_ratio", "controls_kept",
              "verify_present"])
     metrics: dict[str, Any] = {key: mean(rows, key) for key in keys}
@@ -144,7 +153,7 @@ def run(task: str) -> dict[str, Any]:
         "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
         "source_sha256": digest, "model": get_llm().model, "fake_llm": False,
         "cache_allowed": True, "safety_filter": detector_name,
-        "scorer_version": "F0-v1", "metrics": metrics, "rows": rows,
+        "scorer_version": SCORER_VERSION, "metrics": metrics, "rows": rows,
     }
     artifact = DIRECTORY / f"{task}_{now.strftime('%Y%m%dT%H%M%S%fZ')}.json"
     artifact.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -157,7 +166,7 @@ def run(task: str) -> dict[str, Any]:
         writer.writerow([now.isoformat(), task, version, json.dumps({
             **metrics, "model": report["model"], "source_sha256": digest,
             "prompt_sha256": report["prompt_sha256"], "artifact": artifact.name,
-            "safety_filter": detector_name, "scorer_version": "F0-v1",
+            "safety_filter": detector_name, "scorer_version": SCORER_VERSION,
         }, sort_keys=True)])
     print("\nSynthetic pipeline smoke tests; not real-world accuracy or SME correctness.")
     print(f"{'Metric':32} {'Result':>10} {'n':>5}")

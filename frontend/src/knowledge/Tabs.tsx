@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
 
-export type TabKey = 'drafts' | 'approved' | 'gaps'
+export type TabKey = 'drafts' | 'approved' | 'gaps' | 'problems'
 
 /**
  * The form's three ruled sections, selected by the canary copy field -- the
@@ -15,9 +15,9 @@ export function Tabs({ active, counts, onSelect }: {
   onSelect: (key: TabKey) => void
 }) {
   const list = useRef<HTMLDivElement | null>(null)
-  const keys: TabKey[] = ['drafts', 'approved', 'gaps']
+  const keys: TabKey[] = ['drafts', 'approved', 'gaps', 'problems']
   const labels: Record<TabKey, string> = {
-    drafts: 'Drafts', approved: 'Approved', gaps: 'Gaps',
+    drafts: 'Drafts', approved: 'Approved', gaps: 'Gaps', problems: 'Problems',
   }
 
   return (
@@ -25,7 +25,7 @@ export function Tabs({ active, counts, onSelect }: {
       ref={list}
       role="tablist"
       aria-label="Knowledge base sections"
-      className="flex flex-none border-b border-rule-3"
+      className="flex flex-none overflow-x-auto border-b border-rule-3"
       onKeyDown={event => {
         const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
         if (step === 0) return
@@ -49,7 +49,7 @@ export function Tabs({ active, counts, onSelect }: {
                names one. An unselected tab pointing at an id nothing carries is
                a dangling reference, which is worse than no reference at all. */
             aria-controls={selected
-              ? (key === 'gaps' ? 'panel-gaps' : 'panel-article') : undefined}
+              ? (key === 'gaps' || key === 'problems' ? `panel-${key}` : 'panel-article') : undefined}
             tabIndex={selected ? 0 : -1}
             onClick={() => onSelect(key)}
             className={`flex items-baseline gap-[7px] border border-b-0 px-[13px]

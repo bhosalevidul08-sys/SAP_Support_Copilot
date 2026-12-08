@@ -158,8 +158,22 @@ def run_http_item(row: dict[str, str], base_url: str) -> tuple[float, dict[str, 
     return seconds, final, cache
 
 
+#: The latency budget, and what it is a budget *for*. It applies only to a response the
+#: run itself establishes as cached (``hit``) or as taking no LLM call at all
+#: (``bypass``). Fresh generation on this CPU takes 60-105 seconds per T10 and is not
+#: covered: a cold model load is expected, is not a KPI, and is what the demo warm-up in
+#: the FastAPI lifespan exists to move off the first answer.
+REPEAT_BUDGET_SECONDS = 1.0
+CACHED = {"hit", "bypass"}
+
+
 def main(base_url: str | None = None) -> None:
-    """Run two full passes and fail if any repeat misses cache or takes >=1 second."""
+    """Run two full passes and check every cached repeat against the latency budget.
+
+    Two distinct failures, reported distinctly: a repeat that did not come from the
+    cache at all, and a cached repeat slower than :data:`REPEAT_BUDGET_SECONDS`. An
+    uncached response is never held to the budget -- it is held to having been cached.
+    """
     rows = load_rows()
     if base_url:
         with urlopen(f"{base_url}/api/health", timeout=15) as response:
@@ -191,14 +205,21 @@ def main(base_url: str | None = None) -> None:
         seconds, final, cache = second
         print(f"| {row['ref']} | {first[0]:.6f} | {seconds:.6f} | "
               f"{final.get('kind', '-')} | {final.get('cited_ratio', '-')} | {cache} |")
-        if seconds >= 1.0 or cache not in {"hit", "bypass"}:
-            failures.append(f"{row['ref']}: {seconds:.6f}s cache={cache}")
-        if base_url and (first[0] >= 1.0 or first[2] not in {"hit", "bypass"}):
-            failures.append(f"{row['ref']} first HTTP pass: {first[0]:.6f}s cache={first[2]}")
+        checks = [("repeat", second)] + ([("first HTTP pass", first)] if base_url else [])
+        for label, (elapsed, _, state) in checks:
+            if state not in CACHED:
+                failures.append(f"{row['ref']} {label}: not cached (cache={state})")
+            elif elapsed >= REPEAT_BUDGET_SECONDS:
+                failures.append(
+                    f"{row['ref']} {label}: cached but {elapsed:.6f}s, over the "
+                    f"{REPEAT_BUDGET_SECONDS:g}s budget"
+                )
     print("bypass = deterministic clarify/not_covered: no LLM call or cache entry.")
+    print("The budget covers cached responses only; fresh CPU generation takes minutes.")
     if failures:
         raise AssertionError("Repeat acceptance failed: " + "; ".join(failures))
-    print("PASS: 10 real LLM cache hits + 2 deterministic bypasses, all repeats under 1s.")
+    print(f"PASS: 10 real LLM cache hits + 2 deterministic bypasses, every cached "
+          f"response under {REPEAT_BUDGET_SECONDS:g}s.")
 
 
 if __name__ == "__main__":

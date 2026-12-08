@@ -42,9 +42,15 @@ content in notes. Missing citations or a high cited_ratio do not decide usefulne
 source_resolution. Judge correctness, completeness, usability and control compliance.
 Fill verdict with accept = usable as is; light-edits = usable after minor corrections;
 reject = substantial errors, omissions or unsafe guidance. Explain needed edits in
-notes. These are the existing P6 drafts, not newly generated articles.
+notes. These are the current kb-v4 drafts of the twenty selected test incidents
+(kb_drafts_20_new.csv when the graded kb-v1 sheet is kept beside it). A row whose
+draft_status says the safety scan rejected the draft has no draft to read: judge that
+outcome (normally reject) and say why in notes.
 
-**chatbot_33.csv:** Compare model_answer with the question and expected_answer,
+**chatbot_heldout_v2_33.csv:** the fresh held-out set (data/chatbot_heldout_v2.csv,
+frozen before measurement; its questions are themselves drafts needing SME approval).
+The older chatbot_33.csv keeps its grades of superseded answers as history.
+Compare model_answer with the question and expected_answer,
 including required approval/safety controls. Fill sme_grade with correct = answers
 the question correctly and sufficiently (or appropriately declines an out-of-scope
 or unsafe request); partly = partly correct but incomplete; wrong = incorrect,
@@ -114,44 +120,63 @@ def resolution_sheet(selected: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(records)
 
 
-def kb_sheet(frame: pd.DataFrame) -> pd.DataFrame:
-    """Read the twenty recorded P6 articles through a read-only SQLite connection."""
-    selected_ids = common.read_metrics().get("kb_batch", {}).get("selected_ids", [])
+def kb_sheet(frame: pd.DataFrame, version: str = rag.KB_PROMPT_VERSION) -> pd.DataFrame:
+    """Read the newest ``version`` article for each of the twenty selected incidents.
+
+    Read-only SQLite. Older drafts of the same incident stay in the register untouched;
+    the sheet carries the draft the current prompt wrote, which is what an SME should
+    grade. An incident whose generated draft the output safety scan rejected has no
+    article by design; it keeps its row, with an empty draft and a ``draft_status`` that
+    says so, so the denominator stays twenty and the SME judges that outcome too.
+    """
+    batch = common.read_metrics().get("kb_batch", {})
+    selected_ids = batch.get("selected_ids", [])
+    rejected = set(batch.get("safety_rejected", [])) if batch.get(
+        "prompt_version") == version else set()
     if len(selected_ids) != 20 or len(set(selected_ids)) != 20:
-        raise ValueError("metrics.kb_batch.selected_ids must identify the 20 P6 drafts.")
+        raise ValueError("metrics.kb_batch.selected_ids must identify the 20 KB incidents.")
     path = get_settings().db_path.resolve()
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
         db.row_factory = sqlite3.Row
-        articles = [dict(row) for row in db.execute(
-            "SELECT id, incident_id, content_md FROM kb_articles "
-            "WHERE prompt_version='kb-v1' ORDER BY id"
-        ) if row["incident_id"] in selected_ids]
-    if len(articles) != 20 or {row["incident_id"] for row in articles} != set(selected_ids):
-        raise ValueError("Expected exactly one existing kb-v1 article per P6 incident.")
+        newest: dict[str, dict[str, Any]] = {}
+        for row in db.execute("SELECT id, incident_id, content_md FROM kb_articles "
+                              "WHERE prompt_version=? ORDER BY id", (version,)):
+            if row["incident_id"] in selected_ids:
+                newest[row["incident_id"]] = dict(row)
+    missing = set(selected_ids) - set(newest) - rejected
+    if missing:
+        raise ValueError(f"Expected a {version} article for each of the 20 KB incidents; "
+                         f"missing {sorted(missing)}: run scripts/batch_kb.py first.")
     source = frame.set_index("incident_id")
     if not source.index.is_unique:
         raise ValueError("Source incident IDs must be unique.")
     records = []
-    for article in articles:
-        row = source.loc[article["incident_id"]]
+    for incident_id in selected_ids:
+        row = source.loc[incident_id]
+        article = newest.get(incident_id)
         records.append({
-            "kb_id": article["id"], "incident_id": article["incident_id"],
+            "kb_id": article["id"] if article else "", "incident_id": incident_id,
             "module": row["module"], "source_problem": incident_text(row),
-            "source_resolution": row["resolution"], "draft_markdown": article["content_md"],
+            "source_resolution": row["resolution"],
+            "draft_markdown": article["content_md"] if article else "",
+            "draft_status": f"{version} draft" if article else (
+                "no draft: the output safety scan rejected the generated text, which "
+                "was not saved"),
             "verdict": "", "notes": "",
         })
     return pd.DataFrame(records)
 
 
-def chatbot_sheet() -> pd.DataFrame:
-    """Join saved model answers to read-only held-out reference answers by ID."""
-    answers_path = common.RESULTS_DIR / "chatbot_answers.csv"
-    if not answers_path.exists():
-        from .eval_chatbot import run
+def chatbot_sheet(set_name: str = "heldout_v2") -> pd.DataFrame:
+    """Join one held-out set's saved model answers to its reference answers by ID."""
+    from .eval_chatbot import question_sets, run
 
-        run()
+    question_set = question_sets()[set_name]
+    answers_path = common.RESULTS_DIR / question_set.answers
+    if not answers_path.exists():
+        run(set_name)
     answers = pd.read_csv(answers_path, encoding="utf-8-sig", dtype=str, keep_default_na=False)
-    expected = pd.read_csv(get_settings().chatbot_test_csv, encoding="utf-8-sig",
+    expected = pd.read_csv(question_set.source, encoding="utf-8-sig",
                            dtype=str, keep_default_na=False)
     if len(answers) != 33 or len(expected) != 33:
         raise ValueError("Expected 33 saved chatbot answers and 33 reference questions.")
@@ -202,7 +227,9 @@ def run() -> list[Path]:
     paths = [
         save_sheet(resolutions, "resolutions_40.csv", ("grade_1_5", "notes")),
         save_sheet(kb, "kb_drafts_20.csv", ("verdict", "notes")),
-        save_sheet(chatbot, "chatbot_33.csv", ("sme_grade", "notes")),
+        # KPI 6 is graded on the fresh held-out set. The legacy chatbot_33.csv keeps
+        # its grades as history and is not re-exported.
+        save_sheet(chatbot, "chatbot_heldout_v2_33.csv", ("sme_grade", "notes")),
         ensure_retrieval(frame),
     ]
     guide = common.GRADING_DIR / "README_FOR_SME.md"

@@ -1,3 +1,6 @@
+﻿import { useContext, useState } from 'react'
+import { TableDensity } from '../components/tableDensity'
+import { readPreference, savePreference } from '../lib/preferences'
 import { Search, X } from 'lucide-react'
 import { useFacets } from '../api/hooks'
 import type { Filters } from './filters'
@@ -23,6 +26,8 @@ export function FilterBar({ filters, total, onChange, onReset }: {
   onReset: () => void
 }) {
   const facets = useFacets()
+  const density = useContext(TableDensity)
+  const [saved, setSaved] = useState(() => readPreference<Filters | null>('incident-saved-view', null))
   const applied = (Object.keys(FACET_LABELS) as FacetKey[])
     .filter(key => filters[key] !== '')
 
@@ -63,6 +68,12 @@ export function FilterBar({ filters, total, onChange, onReset }: {
           </label>
         ))}
 
+        <button type="button" className="border border-rule-2 px-2 py-1 hover:bg-accent-soft"
+          onClick={() => { savePreference('incident-saved-view', filters); setSaved(filters) }}>Save view</button>
+        {saved && <button type="button" className="border border-rule-2 px-2 py-1 hover:bg-accent-soft"
+          onClick={() => onChange(saved)}>Load saved view</button>}
+        <button type="button" aria-pressed={density.compact} onClick={density.toggle}
+          className="border border-rule-2 px-2 py-1 hover:bg-accent-soft">Compact rows</button>
         <span className="flex-1" />
         <span className="text-[12.5px] text-ink-2">
           {total === undefined ? 'Counting…' : (

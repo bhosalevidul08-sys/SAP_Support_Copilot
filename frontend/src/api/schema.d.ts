@@ -393,6 +393,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Problems
+         * @description List synthetic recurring-problem candidates.
+         */
+        get: operations["list_problems_api_problems_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problems/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Match Problems
+         * @description Find candidates containing the given incident ids.
+         */
+        post: operations["match_problems_api_problems_match_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problems/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Problem Records
+         * @description List local human-review records.
+         */
+        get: operations["list_problem_records_api_problems_records_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problems/records/{rid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Problem Record
+         * @description Save a new markdown revision and clear its previous approval.
+         */
+        put: operations["edit_problem_record_api_problems_records__rid__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problems/records/{rid}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Problem Record
+         * @description Approve the current local problem record revision.
+         */
+        post: operations["approve_problem_record_api_problems_records__rid__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problems/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Problem
+         * @description Read a candidate, its evidence and its generated markdown template.
+         */
+        get: operations["get_problem_api_problems__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problems/{id}/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Problem Record
+         * @description Create or reopen the local record for a candidate.
+         */
+        post: operations["create_problem_record_api_problems__id__record_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1103,6 +1243,391 @@ export interface components {
              * @description True when this entry is a guess from a text search rather than a code found in the ticket. Show it as a suggestion, never as a lookup.
              */
             possible_match: boolean;
+        };
+        /** ProblemCount */
+        ProblemCount: {
+            /**
+             * Label
+             * @description Module, source, destination or team name.
+             */
+            label: string;
+            /**
+             * Count
+             * @description Number of members with this value.
+             */
+            count: number;
+        };
+        /** ProblemDetail */
+        ProblemDetail: {
+            /**
+             * Id
+             * @description Stable recurring-problem candidate id.
+             */
+            id: string;
+            /**
+             * Label
+             * @description Candidate label derived from incident text.
+             */
+            label: string;
+            /**
+             * Size
+             * @description Number of member incidents.
+             */
+            size: number;
+            /**
+             * Priority
+             * @description Relative priority score from zero to one.
+             */
+            priority: number;
+            /**
+             * Dominant Module
+             * @description Module with the most member incidents.
+             */
+            dominant_module: string;
+            /** @description Four inputs to the priority score. */
+            components: components["schemas"]["ProblemPriority"];
+            /**
+             * Dominant Module Share
+             * @description Fraction of members in the dominant module.
+             */
+            dominant_module_share: number;
+            /**
+             * Best Sop Similarity
+             * @description Cosine similarity to the nearest draft SOP.
+             */
+            best_sop_similarity: number;
+            /**
+             * Total Hours
+             * @description Total illustrative synthetic turnaround hours.
+             */
+            total_hours: number;
+            /**
+             * Module Counts
+             * @description Number of members by module.
+             */
+            module_counts: components["schemas"]["ProblemCount"][];
+            /**
+             * Source Mix
+             * @description Member counts for TRN and SYN sources.
+             */
+            source_mix: components["schemas"]["ProblemCount"][];
+            /**
+             * Destinations
+             * @description Three most common routing destinations.
+             */
+            destinations: components["schemas"]["ProblemCount"][];
+            /**
+             * Teams
+             * @description Three most common member support teams.
+             */
+            teams: components["schemas"]["ProblemCount"][];
+            /**
+             * Themes
+             * @description Up to three probable root-cause themes.
+             */
+            themes: components["schemas"]["ProblemTheme"][];
+            /**
+             * Medoid Id
+             * @description Member closest to the candidate centroid.
+             */
+            medoid_id: string;
+            /**
+             * Representatives
+             * @description Three member ids closest to the centroid.
+             */
+            representatives: string[];
+            /**
+             * Median Hours
+             * @description Median illustrative synthetic turnaround hours.
+             */
+            median_hours: number;
+            /** @description Draft SOP closest to the candidate centroid. */
+            best_sop: components["schemas"]["ProblemSop"];
+            /**
+             * Is Gap
+             * @description Best SOP similarity falls below the Knowledge gap threshold.
+             */
+            is_gap: boolean;
+            /**
+             * Member Sop Ids
+             * @description SOP ids explicitly linked to SYN members.
+             */
+            member_sop_ids: string[];
+            /**
+             * Members
+             * @description Up to 50 member incident briefs.
+             */
+            members: components["schemas"]["ProblemIncident"][];
+            /**
+             * Draft Md
+             * @description Deterministic markdown template filled from candidate data.
+             */
+            draft_md: string;
+        };
+        /** ProblemIncident */
+        ProblemIncident: {
+            /**
+             * Id
+             * @description Member incident id.
+             */
+            id: string;
+            /**
+             * Module
+             * @description Member incident's SAP module.
+             */
+            module: string;
+            /**
+             * Description
+             * @description Cleaned incident text.
+             */
+            description: string;
+            /**
+             * Root Cause
+             * @description One-line likely root cause from the incident.
+             */
+            root_cause: string;
+        };
+        /** ProblemMatch */
+        ProblemMatch: {
+            /**
+             * Id
+             * @description Stable recurring-problem candidate id.
+             */
+            id: string;
+            /**
+             * Label
+             * @description Candidate label derived from incident text.
+             */
+            label: string;
+            /**
+             * Size
+             * @description Number of member incidents.
+             */
+            size: number;
+            /**
+             * Priority
+             * @description Relative priority score from zero to one.
+             */
+            priority: number;
+            /**
+             * Dominant Module
+             * @description Module with the most member incidents.
+             */
+            dominant_module: string;
+        };
+        /** ProblemMatchRequest */
+        ProblemMatchRequest: {
+            /**
+             * Incident Ids
+             * @description Incident ids to match.
+             */
+            incident_ids: string[];
+        };
+        /** ProblemMatches */
+        ProblemMatches: {
+            /**
+             * Matches
+             * @description Membership for each requested id.
+             */
+            matches: {
+                [key: string]: components["schemas"]["ProblemMatch"] | null;
+            };
+            /** @description Candidate matching the most distinct ids. */
+            best: components["schemas"]["ProblemMatch"] | null;
+        };
+        /** ProblemPage */
+        ProblemPage: {
+            /**
+             * Items
+             * @description Current page of candidates.
+             */
+            items: components["schemas"]["ProblemSummary"][];
+            /**
+             * Total
+             * @description Number of candidates matching the filters.
+             */
+            total: number;
+            /**
+             * Page
+             * @description Requested one-based page.
+             */
+            page: number;
+            /**
+             * Page Size
+             * @description Maximum number of items on the page.
+             */
+            page_size: number;
+            /**
+             * Modules
+             * @description Dominant modules represented across all candidates.
+             */
+            modules: string[];
+            /**
+             * Candidate Count
+             * @description Number of candidates before filtering.
+             */
+            candidate_count: number;
+            /**
+             * Largest Size
+             * @description Size of the largest candidate before filtering.
+             */
+            largest_size: number;
+        };
+        /** ProblemPriority */
+        ProblemPriority: {
+            /**
+             * Size
+             * @description Min-max normalized member count.
+             */
+            size: number;
+            /**
+             * Effort
+             * @description Min-max normalized total synthetic turnaround hours.
+             */
+            effort: number;
+            /**
+             * Coverage Gap
+             * @description One minus min-max normalized best SOP similarity.
+             */
+            coverage_gap: number;
+            /**
+             * Module Spread
+             * @description Min-max normalized share outside the dominant module.
+             */
+            module_spread: number;
+        };
+        /** ProblemRecord */
+        ProblemRecord: {
+            /**
+             * Id
+             * @description Local problem record id.
+             */
+            id: number;
+            /**
+             * Problem Id
+             * @description Recurring-problem candidate id.
+             */
+            problem_id: string;
+            /**
+             * Status
+             * @description Human approval state of the current revision.
+             * @enum {string}
+             */
+            status: "draft" | "approved";
+            /**
+             * Title
+             * @description Record title from its markdown heading.
+             */
+            title: string;
+            /**
+             * Content Md
+             * @description Current local markdown revision.
+             */
+            content_md: string;
+            /**
+             * Created At
+             * @description UTC timestamp of record creation.
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * @description UTC timestamp of the latest record change.
+             */
+            updated_at: string;
+            /**
+             * Approved At
+             * @description UTC approval timestamp, if currently approved.
+             */
+            approved_at: string | null;
+        };
+        /** ProblemRecordEdit */
+        ProblemRecordEdit: {
+            /**
+             * Content Md
+             * @description Edited record markdown.
+             */
+            content_md: string;
+        };
+        /** ProblemSop */
+        ProblemSop: {
+            /**
+             * Sop Id
+             * @description Nearest draft SOP id.
+             */
+            sop_id: string;
+            /**
+             * Title
+             * @description Nearest draft SOP title.
+             */
+            title: string;
+        };
+        /** ProblemSummary */
+        ProblemSummary: {
+            /**
+             * Id
+             * @description Stable recurring-problem candidate id.
+             */
+            id: string;
+            /**
+             * Label
+             * @description Candidate label derived from incident text.
+             */
+            label: string;
+            /**
+             * Size
+             * @description Number of member incidents.
+             */
+            size: number;
+            /**
+             * Priority
+             * @description Relative priority score from zero to one.
+             */
+            priority: number;
+            /**
+             * Dominant Module
+             * @description Module with the most member incidents.
+             */
+            dominant_module: string;
+            /** @description Four inputs to the priority score. */
+            components: components["schemas"]["ProblemPriority"];
+            /**
+             * Dominant Module Share
+             * @description Fraction of members in the dominant module.
+             */
+            dominant_module_share: number;
+            /**
+             * Best Sop Similarity
+             * @description Cosine similarity to the nearest draft SOP.
+             */
+            best_sop_similarity: number;
+            /**
+             * Total Hours
+             * @description Total illustrative synthetic turnaround hours.
+             */
+            total_hours: number;
+        };
+        /** ProblemTheme */
+        ProblemTheme: {
+            /**
+             * Text
+             * @description Representative one-line root cause.
+             */
+            text: string;
+            /**
+             * Count
+             * @description Number of members represented by this theme.
+             */
+            count: number;
+            /**
+             * Example Ids
+             * @description Example member incident ids.
+             */
+            example_ids: string[];
+            /**
+             * Categories
+             * @description Root-cause categories recorded on SYN members.
+             */
+            categories: string[];
         };
         /**
          * RankedLabel
@@ -2295,6 +2820,277 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    list_problems_api_problems_get: {
+        parameters: {
+            query?: {
+                /** @description Dominant SAP module. */
+                module?: string;
+                /** @description Minimum member count. */
+                min_size?: number;
+                /** @description Candidate label, id or SOP search. */
+                q?: string;
+                /** @description Coverage sorts weakest first. */
+                sort?: "priority" | "size" | "effort" | "coverage";
+                /** @description One-based page number. */
+                page?: number;
+                /** @description Maximum rows per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    match_problems_api_problems_match_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProblemMatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemMatches"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_problem_records_api_problems_records_get: {
+        parameters: {
+            query?: {
+                /** @description Approval filter. */
+                status?: ("draft" | "approved") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemRecord"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_problem_record_api_problems_records__rid__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProblemRecordEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemRecord"];
+                };
+            };
+            /** @description Unknown id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_problem_record_api_problems_records__rid__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemRecord"];
+                };
+            };
+            /** @description Unknown id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_problem_api_problems__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unknown id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_problem_record_api_problems__id__record_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemRecord"];
+                };
+            };
+            /** @description Unknown id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

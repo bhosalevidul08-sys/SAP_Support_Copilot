@@ -1,0 +1,282 @@
+﻿kb_id,incident_id,module,source_problem,source_resolution,draft_markdown,draft_status,verdict,notes
+40,TRN-ABAP-090,ABAP,"Notification emails from a custom programme were not delivered and nobody knew, because the send result was never checked.","Reviewed the send logic and found the result ignored and no status recorded. Added evaluation of the send result with logging, a retry for transient failures and a visible status for the business, tested a deliberate failure, reviewed the send queue for stuck messages, and informed the recipients whose notifications had not arrived.","# ABAP-090
+## Problem statement
+Problem: Notification emails from a custom programme were not delivered and nobody knew, because the send result was never checked. [INC:TRN-ABAP-090]
+## Root cause
+The programme ignored the email send result, so delivery failures were invisible. [INC:TRN-ABAP-090]
+## Resolution steps
+1. Re-run the overnight print batch for the failed tray only. [INC:TRN-ABAP-090]
+2. Review the send logic and ensure the result is evaluated with logging. [INC:TRN-ABAP-090]
+3. Implement retry logic for transient failures and update the status for the business. [INC:TRN-ABAP-090]
+4. Test a deliberate failure to validate the send result evaluation. [INC:TRN-ABAP-090]
+5. Check the send queue for any stuck messages. [INC:TRN-ABAP-090]
+6. Inform recipients whose notifications had not arrived. [INC:TRN-ABAP-090]
+## Validation procedure
+Verify the send result evaluation and retry logic are working as expected by testing a failure scenario. [INC:TRN-ABAP-090]
+## Related SOP
+SOP-ABAP-06: IDoc / Interface Error Handling [SOP:SOP-ABAP-06#1]",kb-v4 draft,,
+41,TRN-BW-064,BW,"A chain with many parallel branches consumed all available background work processes, so other jobs including payroll queued behind it.","Reviewed the chain parallelism and the server group configuration with the platform team. The chain had no restriction, so it used every free process. Assigned the chain to a server group with a bounded number of processes, reduced the parallel branches to the measured optimum, verified the chain runtime was acceptable, and confirmed other jobs no longer queued.","# SAP-BW-064
+## Problem statement
+Problem: A chain with many parallel branches consumed all available background work processes, so other jobs including payroll queued behind it. [INC:TRN-BW-064]
+## Root cause
+The chain ran unbounded parallel branches and consumed all available background work processes. [INC:TRN-BW-064]
+## Resolution steps
+1. Identify the process chain ID, execution timestamp, failed node and affected reporting/load deadline from RSPC/RSPCM. (transactions: RSPC, RSPCM) [INC:TRN-BW-064#1]
+2. Restart only the failed/restartable process(es) using RSPC functionality appropriate to the installed BW release. (transactions: RSPC, RSPCM) [INC:TRN-BW-064#5]
+3. Verify end-to-end green status, target data request state and row counts; attach chain log and business confirmation. (transactions: RSPC, RSPCM) [INC:TRN-BW-064#6]
+## Validation procedure
+Confirm that other jobs, including payroll, are no longer queued after the fix. [INC:TRN-BW-064]
+## Related SOP
+SOP-BW-01: Process Chain Monitoring & Restart [SOP:SOP-BW-01#1]",kb-v4 draft,,
+42,TRN-BASIS-084,Basis,"Users creating documents in a high-volume transaction waited several seconds for every save during the peak hour, which slowed the whole order desk.","Reviewed the lock waits and traced them to the number range object, which was not buffered, so every document creation serialised on the number assignment. Confirmed with the application team that gaps in the number sequence are acceptable for that object, enabled number range buffering with a sensible buffer size, verified the save time improvement under peak load, and documented the decision about gaps.","# KB-BASIS-084
+## Problem statement
+Problem: Users creating documents in a high-volume transaction waited several seconds for every save during the peak hour, which slowed the whole order desk. [INC:TRN-BASIS-084]
+## Root cause
+Root cause: An unbuffered number range serialised every document creation on the number assignment. [INC:TRN-BASIS-084]
+## Resolution steps
+1. Re-run the overnight print batch for the failed tray only. [INC:TRN-BASIS-084]
+2. Review the lock waits and trace them to the number range object, which was not buffered, so every document creation serialised on the number assignment. [INC:TRN-BASIS-084]
+3. Enable number range buffering with a sensible buffer size. [INC:TRN-BASIS-084]
+4. Confirm with the application team that gaps in the number sequence are acceptable for that object. [INC:TRN-BASIS-084]
+5. Re-measure response time and work-process health against baseline. [INC:TRN-BASIS-084]
+6. Document the decision about gaps. [INC:TRN-BASIS-084]
+## Validation procedure
+Confirm the fix worked by re-running the document creation process during the peak hour and measuring the response time. [SOP:SOP-BASIS-05#1]
+## Related SOP
+SOP-BASIS-05: Performance & Work Process Analysis ",kb-v4 draft,,
+43,TRN-CS-095,CS,"Customers were not told when a job was completed, so they chased for status after the engineer had already finished the work.","Configured a completion notification output from the service order when the technical completion status is set, containing the work performed summary, the parts fitted and the next service date. Tested the output content with the service manager, maintained the text in the customer languages, piloted with two customers, and rolled it out after confirming the content was appropriate.","# Completion Notification
+## Problem statement
+Problem: Customers were not informed when a job was completed, causing them to chase for status after the engineer had finished the work. [INC:TRN-CS-095]
+## Root cause
+No completion output existed, so customers were not informed when work was finished. [INC:TRN-CS-095]
+## Resolution steps
+1. Configure a completion notification output from the service order when the technical completion status is set, containing the work performed summary, the parts fitted and the next service date. [INC:TRN-CS-095]
+2. Test the output content with the service manager, maintaining the text in the customer languages. [INC:TRN-CS-095]
+3. Pilot the completion notification with two customers to ensure appropriateness. [INC:TRN-CS-095]
+## Validation procedure
+Confirm that customers receive the completion notification and are informed of the work performed. [SOP:SOP-CS-02#1]
+## Related SOP
+SOP-CS-02: Service Order Management & Settlement [SOP:SOP-CS-02#1]",kb-v4 draft,,
+44,TRN-FICO-080,FICO,"An adjustment intended for the group ledger only appeared in the legal ledger as well, which changed the statutory result and had to be corrected before the local filing.","Examined the document and the ledger group used at entry, then reviewed the ledger group configuration. The user had posted with a ledger group that contained both ledgers because its description suggested a group-only scope. Reversed the document, reposted it with the ledger group restricted to the group ledger, renamed the misleading ledger group descriptions, restricted the broad ledger group to the closing team, and reconciled both ledger results with the reporting team.","# FICO-080
+## Problem statement
+Problem: An adjustment intended for the group ledger only appeared in the legal ledger as well, which changed the statutory result and had to be corrected before the local filing. [INC:TRN-FICO-080]
+## Root cause
+A misleadingly named ledger group covering both ledgers was used for an adjustment intended for the group ledger only. [INC:TRN-FICO-080]
+## Resolution steps
+1. Re-examine the original FI document number, company code, year and reversal justification. (transactions: FB03, FB08) [SOP:SOP-FICO-04#1]
+2. Display the document in FB03 and inspect clearing status, tax and subledger impacts. Stop if already reversed or dependent settlements exist. (transactions: FB03, FB08) [SOP:SOP-FICO-04#2]
+3. Obtain the required Finance approval and confirm the appropriate reversal reason and posting date against local policy. (transactions: FB03, FB08) [SOP:SOP-FICO-04#3]
+4. Use FB08 or the applicable mass-reversal process only for permitted documents; do not reverse a cleared document without approved clearing reversal. (transactions: FB03, FB08) [SOP:SOP-FICO-04#4]
+5. Verify the reversal document links to the original and check accounting amounts, currency and period postings for completeness. (transactions: FB03, FB08) [SOP:SOP-FICO-04#5]
+6. Attach the audit trail, business approval, document references and any subsequent corrected posting to the incident record. (transactions: FB03, FB08) [SOP:SOP-FICO-04#6]
+## Validation procedure
+Confirm both ledgers are reconciled with the reporting team after the reversal. [SOP:SOP-FICO-04#6]
+## Related SOP
+SOP-FICO-04: Document Reversal & Reversal Reasons [SOP:SOP-FICO-04#1]",kb-v4 draft,,
+45,TRN-HCM-074,HCM,"A new country operation required payroll with local statutory rules, reporting and bank formats before the first payday.","Collected the statutory and policy requirements with the local payroll adviser and configured the payroll area, wage types, tax and social insurance handling, bank transfer format and the statutory reports. Ran parallel payroll against the provider calculations for two months, resolved the differences, documented the test evidence, trained the local team, and supported the first live run on site.","# SAP-Support-KB
+## Problem statement
+Problem: In a new country operation, payroll with local statutory rules, reporting and bank formats was required before the first payday. This failed for the payroll team, who could not find the necessary configurations in the system. [INC:TRN-HCM-074]
+## Root cause
+A new country operation had no payroll configuration for local statutory rules, reporting or bank formats. [INC:TRN-HCM-074]
+## Resolution steps
+1. Collected the statutory and policy requirements with the local payroll adviser and configured the payroll area, wage types, tax and social insurance handling, bank transfer format and the statutory reports. [INC:TRN-HCM-074]
+2. Ran parallel payroll against the provider calculations for two months, resolved the differences, documented the test evidence, and trained the local team. [INC:TRN-HCM-074]
+3. Supported the first live run on site, ensuring all configurations were correct. [INC:TRN-HCM-074]
+## Validation procedure
+Validate the payroll system against the new configurations and ensure all statutory reports are generating correctly. 
+## Related SOP
+SOP-HCM-06: Off-cycle & Retroactive Payroll ",kb-v4 draft,,
+46,TRN-IDM-049,IDM,The nightly identity job ran for hours because it processed every identity rather than the ones that had changed.,"Reviewed the job configuration and the change detection. The job evaluated the full population every night because the delta mechanism had been disabled during an earlier investigation. Restored delta processing with a periodic full run for safety, verified the results matched a full run for a week, measured the runtime reduction, and documented the schedule.","# IDM-049
+## Problem statement
+Problem: The nightly identity job ran for hours because it processed every identity rather than the ones that had changed. [INC:TRN-IDM-049]
+## Root cause
+Delta processing had been disabled during an earlier investigation, so the job processed the whole population nightly. [INC:TRN-IDM-049]
+## Resolution steps
+1. Reviewed the job configuration and the change detection. [INC:TRN-IDM-049]
+2. Restored delta processing with a periodic full run for safety. [INC:TRN-IDM-049]
+3. Verified the results matched a full run for a week. [INC:TRN-IDM-049]
+4. Measured the runtime reduction. [INC:TRN-IDM-049]
+5. Documented the schedule. [INC:TRN-IDM-049]
+## Validation procedure
+Confirm the nightly job now runs within acceptable time limits and matches the expected results. [SOP:SOP-IDM-02#6]
+## Related SOP
+SOP-IDM-02: Joiner-Mover-Leaver Process [SOP:SOP-IDM-02#1]",kb-v4 draft,,
+47,TRN-MM-094,MM,"Requisitions generated from maintenance orders carried no account assignment to the maintenance order, so costs landed on a default cost centre and maintenance budgets looked unused.","Traced the requisition creation from the maintenance order operation and reviewed the account assignment derivation for externally processed operations. The operation control key created a requisition without transferring the order as account assignment because the key was configured for internal processing with external procurement. Changed the control key for external operations, corrected the open requisitions, reassigned costs already posted with finance, and briefed maintenance planners on the control key meaning.","# Requisition Cost Assignment Issue
+## Problem statement
+Problem: Requisitions generated from maintenance orders carried no account assignment to the maintenance order, so costs landed on a default cost centre and maintenance budgets looked unused. [INC:TRN-MM-094]
+## Root cause
+The maintenance operation control key did not transfer the order as account assignment for externally procured work. [INC:TRN-MM-094]
+## Resolution steps
+1. Traced the requisition creation from the maintenance order operation and reviewed the account assignment derivation for externally processed operations. [INC:TRN-MM-094]
+2. Changed the control key for external operations, corrected the open requisitions. [INC:TRN-MM-094]
+3. Briefed maintenance planners on the control key meaning. [INC:TRN-MM-094]
+## Validation procedure
+Verify that costs are now correctly assigned to the maintenance orders and maintenance budgets are no longer showing as unused. [SOP:SOP-MM-06#5]
+## Related SOP
+SOP-MM-06: PO Account Assignment Categories [SOP:SOP-MM-06#1]",kb-v4 draft,,
+48,TRN-PLM-071,PLM,"Production used whichever bill of material alternative appeared first, so lot size dependent structures were ignored and material consumption was wrong for large batches.","Reviewed the alternative selection method for the material and the production versions. The selection used the alternative with the lowest number instead of the lot size ranges defined on the production versions. Corrected the selection method, verified the correct alternative for small and large lot sizes, adjusted the open orders not yet started, and briefed the planners on the lot size ranges.","# Material Consumption Issue
+## Problem statement
+Problem: Production used whichever bill of material alternative appeared first, so lot size dependent structures were ignored and material consumption was wrong for large batches. [INC:TRN-PLM-071]
+## Root cause
+Alternative selection used the lowest alternative number rather than the lot size ranges on the production versions. [INC:TRN-PLM-071]
+## Resolution steps
+1. Review the alternative selection method for the material and the production versions. [INC:TRN-PLM-071]
+2. Correct the selection method, verify the correct alternative for small and large lot sizes. [INC:TRN-PLM-071]
+3. Brief the planners on the lot size ranges. [INC:TRN-PLM-071]
+## Validation procedure
+Verify that the material consumption is now correct for large batches. [SOP:SOP-PLM-05#6]
+## Related SOP
+SOP-PLM-05: Variant Configuration Basics [SOP:SOP-PLM-05#1]",kb-v4 draft,,
+49,TRN-PP-071,PP,"A new assembly line had to be production-ready within six weeks, including work centres, routings, capacity, costing and shop floor paperwork.","Collected the requirements with the plant engineering and production leads and built the master data and configuration: work centres with capacity and activity assignment, rate routings, production versions, scheduling parameters, shop paper output and the costing links. Validated with pilot orders covering a full cycle from planning to settlement, trained the planners and supervisors, and handed over with a documented master data maintenance guide.","# SAP-PP-071
+## Problem statement
+Problem: A new assembly line had to be production-ready within six weeks, including work centres, routings, capacity, and costing and shop floor paperwork. [INC:TRN-PP-071]
+## Root cause
+Root cause: A newly installed assembly line had no work centres, routings, capacity, or costing configuration. [INC:TRN-PP-071]
+## Resolution steps
+1. Re-run the overnight print batch for the failed tray only. [INC:TRN-PP-071]
+2. Collected the requirements with the plant engineering and production leads and built the master data and configuration: work centres with capacity and activity assignment, rate routings, production versions, scheduling parameters, shop paper output, and the costing links. [INC:TRN-PP-071]
+3. Validated with pilot orders covering a full cycle from planning to settlement. [INC:TRN-PP-071]
+4. Trained the planners and supervisors. [INC:TRN-PP-071]
+5. Handed over with a documented master data maintenance guide. [INC:TRN-PP-071]
+6. Followed the production order creation and release procedure for validation. [SOP:SOP-PP-02#1]
+## Validation procedure
+Validated with pilot orders covering a full cycle from planning to settlement. [INC:TRN-PP-071]
+## Related SOP
+SOP-PP-02: Production Order Creation & Release [SOP:SOP-PP-02#1]",kb-v4 draft,,
+50,TRN-PS-091,PS,"A purchase order value was increased after approval without the project manager being informed, so the project budget was consumed unexpectedly.","Reviewed the release strategy behaviour on document change and the notification options. The release indicator allowed value increases without a new release. Changed the indicator so increases beyond a tolerance reset the release, configured a notification to the project manager on project order changes, tested both paths, and reviewed the changes made in the previous quarter with the project office.","# Purchase Order Value Increase Without Notification
+## Problem statement
+[INC:TRN-PS-091] A purchase order value was increased after approval without the project manager being informed, so the project budget was consumed unexpectedly.
+## Root cause
+The release indicator permitted post-approval value increases on project purchase orders without a new release.
+## Resolution steps
+1. Review the release strategy behaviour on document change and the notification options. [INC:TRN-PS-091#1]
+2. Change the release indicator so increases beyond a tolerance reset the release. [INC:TRN-PS-091#2]
+3. Configure a notification to the project manager on project order changes. [INC:TRN-PS-091#3]
+## Validation procedure
+Confirm the notification to the project manager was set up correctly and tested both paths. [INC:TRN-PS-091#4]
+## Related SOP
+SOP-PS-03: Budgeting & Availability Control [SOP:SOP-PS-03#1]",kb-v4 draft,,
+51,TRN-QM-092,QM,"Inspectors attached large photographs to notifications and the attachment step frequently failed, so evidence was often missing from the record.","Reviewed the attachment configuration and the document storage settings. The maximum attachment size was lower than typical photograph sizes and no compression guidance existed. Raised the limit in agreement with the platform team, provided a simple resizing instruction for the inspectors, verified attachment of representative photographs, and monitored storage growth for a month to confirm the change was sustainable.","# KB-QM-092
+## Problem statement
+Problem: Inspectors attached large photographs to notifications and the attachment step frequently failed, so evidence was often missing from the record. [INC:TRN-QM-092]
+## Root cause
+The attachment size limit was below typical photograph sizes, so evidence attachments failed silently. [INC:TRN-QM-092]
+## Resolution steps
+1. Review the attachment configuration and document storage settings. [INC:TRN-QM-092]
+2. Raise the maximum attachment size limit in agreement with the platform team. [INC:TRN-QM-092]
+3. Provide a simple resizing instruction for inspectors to use before attaching photographs. [INC:TRN-QM-092]
+## Validation procedure
+Monitor storage growth for a month to confirm the change was sustainable. [INC:TRN-QM-092]
+## Related SOP
+SOP-QM-03: Quality Notification Handling [SOP:SOP-QM-03#1]",kb-v4 draft,,
+52,TRN-SD-069,SD,"A promotion offering one free unit per ten purchased had to be applied automatically, because manual entry of free items was being forgotten and customers complained.","Configured free goods determination with the inclusive and exclusive variants required by the promotion, created the condition records with validity and minimum quantity, and set the item category determination for the free item so it is not priced. Tested quantity thresholds, partial deliveries and returns, verified the margin effect with the controller, briefed the sales desk, and activated the records on the promotion start date.","# Promotion_Fix
+## Problem statement
+Problem: A promotion offering one free unit per ten purchased had to be applied automatically, because manual entry of free items was being forgotten and customers complained. [INC:TRN-SD-069]
+## Root cause
+The promotion relied on manual entry of free items, which the sales desk frequently omitted. [INC:TRN-SD-069]
+## Resolution steps
+1. Configured free goods determination with the inclusive and exclusive variants required by the promotion, created the condition records with validity and minimum quantity, and set the item category determination for the free item so it is not priced. [INC:TRN-SD-069#1]
+2. Tested quantity thresholds, partial deliveries and returns, verified the margin effect with the controller. [INC:TRN-SD-069#2]
+3. Briefed the sales desk on the new promotion rules. [INC:TRN-SD-069#3]
+## Validation procedure
+Confirmed that the promotion applied automatically as intended without manual intervention. [INC:TRN-SD-069#4]
+## Related SOP
+SOP-SD-05: Credit Management & Block Release [SOP:SOP-SD-05#1]",kb-v4 draft,,
+53,TRN-UAM-059,UAM,"An external consultant needed temporary access, and the first proposal was to assign an internal role with full scope.","Reviewed the engagement scope with the project manager and built a time-limited role covering only the tasks and data in scope, with no access to personal or commercially sensitive data. Assigned it with a validity date matching the contract, documented the access and the review step at engagement end, verified the consultant could perform the work, and scheduled the withdrawal.","# KB-UAM-059
+## Problem statement
+One external consultant needed temporary access, and the first proposal was to assign an internal role with full scope. [INC:TRN-UAM-059]
+## Root cause
+No scoped role existed for external consultants, so an internal full-scope role was proposed. [INC:TRN-UAM-059]
+## Resolution steps
+1. Reviewed the engagement scope with the project manager and built a time-limited role covering only the tasks and data in scope, with no access to personal or commercially sensitive data. [SOP:SOP-UAM-02#4]
+2. Assigned it with a validity date matching the contract, documented the access and the review step at engagement end. [SOP:SOP-UAM-02#1]
+3. Scheduled the withdrawal of the role. [SOP:SOP-UAM-02#6]
+## Validation procedure
+The consultant could perform the work, and the access was withdrawn as scheduled. [SOP:SOP-UAM-02#6]
+## Related SOP
+SOP-UAM-02: Missing Authorization Analysis (SU53/ST01) [SOP:SOP-UAM-02#1]",kb-v4 draft,,
+54,TRN-WM-086,WM,"An urgent customer order had to be picked and despatched within the hour, but it joined the normal pick queue and nearly missed the carrier.","Reviewed the prioritisation options and the queue configuration. All work carried the same priority. Configured transfer order priority driven by the delivery priority and shipping condition, so rush orders surface at the top of the operator queue, tested with a live rush order, briefed the supervisors on the priority logic, and monitored the next week of urgent orders.","# Urgent Order Priority Fix
+## Problem statement
+### An urgent customer order had to be picked and despatched within the hour, but it joined the normal pick queue and nearly missed the carrier. [INC:TRN-WM-086]
+## Root cause
+### Warehouse tasks carried no priority, so urgent orders were worked in the same sequence as routine ones. [INC:TRN-WM-086]
+## Resolution steps
+1. Reviewed the prioritisation options and the queue configuration. All work carried the same priority. [INC:TRN-WM-086]
+2. Configured transfer order priority driven by the delivery priority and shipping condition, so rush orders surface at the top of the operator queue. [INC:TRN-WM-086]
+3. Tested with a live rush order. [INC:TRN-WM-086]
+4. Briefed the supervisors on the priority logic. [INC:TRN-WM-086]
+5. Monitored the next week of urgent orders to ensure the new priority logic was working. [INC:TRN-WM-086]
+## Validation procedure
+### To confirm the fix worked, monitor the next week of urgent orders to ensure they are prioritised correctly. [INC:TRN-WM-086]
+## Related SOP
+### SOP-WM-01: Transfer Order Creation & Confirmation [SOP:SOP-WM-01#1]",kb-v4 draft,,
+55,TRN-ABAP-024,ABAP,"Exporting a custom report to a spreadsheet truncated the comment column, so users lost the information they needed most.","Reviewed the output definition and the export path. The comment field was defined with a short output length while the underlying text is longer, so the export truncated it. Widened the output field to the data length, split very long texts across export rows where the spreadsheet limit applies, tested with the longest texts present, and confirmed the result with the user group.","# TRN-ABAP-024
+## Problem statement
+Problem: Exporting a custom report to a spreadsheet truncated the comment column, so users lost the information they needed most. [INC:TRN-ABAP-024]
+## Root cause
+The output column was shorter than the underlying text field, so the export truncated the comment. [INC:TRN-ABAP-024]
+## Resolution steps
+1. Reviewed the output definition and the export path. The comment field was defined with a short output length while the underlying text is longer, so the export truncated it. [INC:TRN-ABAP-024]
+2. Widened the output field to the data length, split very long texts across export rows where the spreadsheet limit applies. [INC:TRN-ABAP-024]
+3. Tested with the longest texts present, and confirmed the result with the user group. [INC:TRN-ABAP-024]
+## Validation procedure
+Re-run the export scenario with the longest texts to ensure no new truncations occur. [SOP:SOP-ABAP-01#6]
+## Related SOP
+SOP-ABAP-01: Runtime Error (Dump) Analysis [SOP:SOP-ABAP-01#1]",kb-v4 draft,,
+56,TRN-BW-011,BW,"Records rejected into the error stack were never reprocessed, so the warehouse was quietly missing data and the totals drifted from the source month by month.","Reviewed the error stack content and the handling configured in the transfer process. Records were written to the stack with no follow-up step or monitoring. Analysed the rejected records by error type, corrected the master data causing most of them, reprocessed the stack for the open periods, reconciled the totals with the source, and added error stack monitoring to the daily operations check.","# Error Stack Reconciliation
+## Problem statement
+Problem: Records rejected into the error stack were never reprocessed, so the warehouse was quietly missing data and the totals drifted from the source month by month. [INC:TRN-BW-011]
+## Root cause
+Rejected records accumulated in the error stack with no reprocessing step or monitoring. [INC:TRN-BW-011]
+## Resolution steps
+1. Reviewed the error stack content and the handling configured in the transfer process. [INC:TRN-BW-011]
+2. Corrected the master data causing most of the rejected records. [INC:TRN-BW-011]
+3. Reprocessed the error stack for the open periods. [INC:TRN-BW-011]
+4. Reconciled the totals with the source. [INC:TRN-BW-011]
+5. Added error stack monitoring to the daily operations check. [INC:TRN-BW-011]
+## Validation procedure
+Confirmed the fix by reviewing the reconciled totals and comparing them with the source data. [SOP:SOP-BW-06#1]
+## Related SOP
+SOP-BW-06: BW-to-Source Reconciliation [SOP:SOP-BW-06#1]",kb-v4 draft,,
+57,TRN-BASIS-012,Basis,"A sales transaction became slow for everyone, with response times of over a minute where it had previously been instant.","Reviewed the performance trace and the database statement statistics. A single statement read a large table without a suitable index because a new selection field had been added to the programme. Worked with the development and database teams to create the supporting index after measuring the benefit, verified the execution plan and the response time, and documented the index so it survives future rebuilds.","# KB-BASIS-012
+## Problem statement
+Problem: A sales transaction became slow for everyone, with response times of over a minute where it had previously been instant. [INC:TRN-BASIS-012]
+## Root cause
+A programme change introduced a selection with no supporting index, so the statement scanned a large table. [INC:TRN-BASIS-012]
+## Resolution steps
+1. Review the performance trace and the database statement statistics. [INC:TRN-BASIS-012]
+2. Identify the bottleneck with Basis/DBA/application owners and prioritize a reversible, approved remediation. [SOP:SOP-BASIS-05#4]
+3. Create and apply a supporting index for the new selection field. [SOP:SOP-BASIS-05#5]
+4. Re-measure response time and work-process health against baseline. [SOP:SOP-BASIS-05#6]
+## Validation procedure
+Confirm the fix by re-running the sales transaction and verifying the response time is within acceptable limits. [INC:TRN-BASIS-012]
+## Related SOP
+SOP-BASIS-05: Performance & Work Process Analysis [SOP:SOP-BASIS-05#1]",kb-v4 draft,,
+58,TRN-CS-011,CS,"Service orders could not be scheduled or dispatched because the operations had no work centre, so the planning board showed nothing for the field team.","Reviewed the order type default values and the task list used at order creation. Orders created without a task list had no work centre default, so operations were created empty. Maintained the default work centre in the order type parameters per planning plant, corrected the open orders, verified they appeared on the planning board, and recommended task lists for the standard service types.","# Service Order Work Centre Issue
+## Problem statement
+Problem: Service orders could not be scheduled or dispatched because the operations had no work centre, so the planning board showed nothing for the field team. [INC:TRN-CS-011]
+## Root cause
+Service order types had no default work centre, so manually created operations carried none. [INC:TRN-CS-011]
+## Resolution steps
+1. Reviewed the order type default values and the task list used at order creation. [INC:TRN-CS-011]
+2. Maintained the default work centre in the order type parameters per planning plant, corrected the open orders. [INC:TRN-CS-011]
+3. Verified they appeared on the planning board and recommended task lists for the standard service types. [INC:TRN-CS-011]
+## Validation procedure
+Confirmed the work centres appeared on the planning board and service orders were correctly scheduled. [SOP:SOP-CS-02#1]
+## Related SOP
+SOP-CS-02: Service Order Management & Settlement [SOP:SOP-CS-02#1]",kb-v4 draft,,
+59,TRN-FICO-015,FICO,"The dunning run skipped a group of overdue customers, so no reminder letters were issued for three weeks. Credit control noticed the gap when the overdue report showed items past the final reminder stage with no dunning history.","Examined the dunning proposal log and the customer master dunning data for the skipped accounts. The accounts carried a dunning block that had been applied during a disputed delivery and not reviewed afterwards, and some also lacked a dunning procedure in the company code segment. Removed the obsolete blocks after confirmation from credit control, assigned the standard dunning procedure where it was missing, repeated the dunning run for the affected accounts, and introduced a weekly report that lists active dunning blocks older than thirty days.","# Dunning Run Fix
+## Problem statement
+Problem: The dunning run skipped a group of overdue customers, so no reminder letters were issued for three weeks. Credit control noticed the gap when the overdue report showed items past the final reminder stage with no dunning history. [INC:TRN-FICO-015]
+## Root cause
+Dunning blocks raised during an earlier delivery dispute were never reviewed, and some customers had no dunning procedure assigned. [INC:TRN-FICO-015]
+## Resolution steps
+1. Examined the dunning proposal log and the customer master dunning data for the skipped accounts. [INC:TRN-FICO-015]
+2. Removed the obsolete blocks after confirmation from credit control. [INC:TRN-FICO-015]
+3. Assigned the standard dunning procedure where it was missing. [INC:TRN-FICO-015]
+4. Repeated the dunning run for the affected accounts. [INC:TRN-FICO-015]
+5. Introduced a weekly report that lists active dunning blocks older than thirty days. [INC:TRN-FICO-015]
+## Validation procedure
+The overdue report shows no skipped accounts, and reminder letters are issued as expected. 
+## Related SOP
+SOP-FICO-02: Month-End / Year-End Closing Checklist ",kb-v4 draft,,

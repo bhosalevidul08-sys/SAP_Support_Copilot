@@ -1,4 +1,4 @@
-import { Badge } from '../components/Badge'
+﻿import { Badge } from '../components/Badge'
 import { percent } from './metrics'
 import type { Kpi } from './kpis'
 
@@ -16,13 +16,13 @@ export function KpiTile({ kpi }: { kpi: Kpi }) {
   const value = kpi.value
   const missing = value === null
   return (
-    <li className={`flex flex-col border border-rule-2 bg-sheet
+    <li data-state={missing ? "pending" : kpi.pass ? "pass" : "fail"} className={`kpi-tile flex flex-col border border-rule bg-sheet
       ${kpi.pass === false ? 'border-l-2 border-l-stamp' : ''}
       ${missing ? 'bg-sheet-2' : ''}`}>
       <div className="flex items-baseline justify-between gap-[7px] border-b
         border-rule px-[9px] pt-[5px] pb-[4px]">
         <h3 className="lab">{kpi.id}</h3>
-        {missing ? <Badge tone="plain">Not run yet</Badge>
+        {missing ? <Badge tone="plain">{kpi.superseded ? 'Awaiting SME' : 'Not run yet'}</Badge>
           : kpi.pass ? <Badge tone="good">Met</Badge>
           : <Badge tone="stamp">Missed</Badge>}
       </div>
@@ -33,12 +33,22 @@ export function KpiTile({ kpi }: { kpi: Kpi }) {
         {missing ? (
           <p className="pt-[4px] text-[12.5px] leading-[1.5] text-ink-2">
             Target <span className="font-mono">{percent(kpi.target, 0)}</span>.
-            No number exists for this yet.
+            No number exists for the current answers yet.
+            {kpi.superseded ? (
+              <>
+                {' '}The previous SME grade,{' '}
+                <span className="font-mono">{percent(kpi.superseded.value, 1)}</span>
+                {kpi.superseded.pass === false ? ' (missed)'
+                  : kpi.superseded.pass ? ' (met)' : ''}, judged answers the pipeline
+                no longer produces and is kept on record in{' '}
+                <code className="font-mono break-all">{kpi.superseded.file}</code>.
+              </>
+            ) : null}
           </p>
         ) : (
           <>
             <p className="flex items-baseline gap-[7px] pt-[5px]">
-              <span className="font-mono text-[21px] leading-[1.2] font-semibold
+              <span className="font-mono text-[32px] leading-[1.2] font-semibold
                 tracking-[-0.015em]">
                 {percent(value, 1)}
               </span>
@@ -51,7 +61,7 @@ export function KpiTile({ kpi }: { kpi: Kpi }) {
                 the measured value, the ink notch is the target it is judged
                 against, and the open notch is the baseline it has to beat --
                 without which 40% looks like a failure rather than a 6.7x lift. */}
-            <div className="relative mt-[5px] h-[11px] border border-rule-2 bg-sheet-2">
+            <div className="kpi-track relative mt-2 h-[11px] border border-rule-2 bg-sheet-2">
               <div
                 className={kpi.pass ? 'h-full bg-accent' : 'h-full'}
                 style={{

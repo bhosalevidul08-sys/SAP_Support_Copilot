@@ -108,15 +108,49 @@ def test_chatbot_join_keeps_source_answers_and_blank_grades(
     references.to_csv(source, index=False)
     answers = references.drop(columns="expected_answer").assign(
         answer="Model text", kind="answer", keyword_pass="False")
-    answers.to_csv(tmp_path / "chatbot_answers.csv", index=False)
+    answers.to_csv(tmp_path / "chatbot_heldout_v2_answers.csv", index=False)
     monkeypatch.setattr(common, "RESULTS_DIR", tmp_path)
-    monkeypatch.setattr(exporter, "get_settings", lambda: SimpleNamespace(chatbot_test_csv=source))
+    from eval import eval_chatbot
+    monkeypatch.setattr(eval_chatbot, "get_settings", lambda: SimpleNamespace(
+        chatbot_test_csv=tmp_path / "unused.csv", chatbot_heldout_csv=source))
     sheet = exporter.chatbot_sheet()
     assert len(sheet) == 33
     assert set(sheet["expected_answer"]) == {"Reference"}
     assert set(sheet["model_answer"]) == {"Model text"}
     assert set(sheet["sme_grade"]) == set(sheet["notes"]) == {""}
     answers.loc[0, "question"] = "Stale question"
-    answers.to_csv(tmp_path / "chatbot_answers.csv", index=False)
+    answers.to_csv(tmp_path / "chatbot_heldout_v2_answers.csv", index=False)
     with pytest.raises(ValueError, match="differs"):
         exporter.chatbot_sheet()
+
+
+def test_kb_sheet_keeps_a_row_for_a_draft_the_safety_scan_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Twenty incidents in, twenty rows out: a rejected draft is an outcome to judge."""
+    import sqlite3
+
+    frame = authored_frame()
+    ids = list(frame["incident_id"][:20])
+    db_path = tmp_path / "app.db"
+    with sqlite3.connect(db_path) as db:
+        db.execute("CREATE TABLE kb_articles (id INTEGER PRIMARY KEY, incident_id TEXT, "
+                   "content_md TEXT, prompt_version TEXT)")
+        db.execute("INSERT INTO kb_articles (incident_id, content_md, prompt_version) "
+                   "VALUES (?, 'old draft', 'kb-v1')", (ids[0],))
+        for incident_id in ids[1:]:
+            db.execute("INSERT INTO kb_articles (incident_id, content_md, prompt_version) "
+                       "VALUES (?, 'current draft', 'kb-v3')", (incident_id,))
+    monkeypatch.setattr(exporter, "get_settings", lambda: SimpleNamespace(db_path=db_path))
+    monkeypatch.setattr(common, "read_metrics", lambda: {"kb_batch": {
+        "selected_ids": ids, "prompt_version": "kb-v3", "safety_rejected": [ids[0]]}})
+    sheet = exporter.kb_sheet(frame, "kb-v3")
+    assert list(sheet["incident_id"]) == ids
+    rejected = sheet.iloc[0]
+    assert rejected["draft_markdown"] == "" and "safety scan" in rejected["draft_status"]
+    assert set(sheet["draft_markdown"][1:]) == {"current draft"}
+    # A draft missing for any other reason is an error, not a silent gap.
+    monkeypatch.setattr(common, "read_metrics", lambda: {"kb_batch": {
+        "selected_ids": ids, "prompt_version": "kb-v3", "safety_rejected": []}})
+    with pytest.raises(ValueError, match="missing"):
+        exporter.kb_sheet(frame, "kb-v3")

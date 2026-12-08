@@ -66,5 +66,13 @@ def test_serve(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(serve.uvicorn, "run", lambda *args, **kwargs: calls.append((args, kwargs)))
     serve.main()
     assert os.environ["DEMO"] == "1"
-    assert calls == [(("app.main:app",), dict(host="127.0.0.1", port=8000,
-                                           workers=1, reload=False, log_level="info"))]
+    assert len(calls) == 1
+    args, kwargs = calls[0]
+    assert args == ("app.main:app",)
+    config = kwargs.pop("log_config")
+    assert kwargs == dict(host="127.0.0.1", port=8000, workers=1, reload=False,
+                          log_level="info")
+    # Uvicorn attaches handlers to its own loggers only, so without this the startup
+    # line and the warm-up timings are logged nowhere.
+    assert config["loggers"]["app"]["handlers"] == ["default"]
+    assert "uvicorn" in config["loggers"]

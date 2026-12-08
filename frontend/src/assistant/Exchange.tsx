@@ -1,3 +1,4 @@
+﻿import { CopyText } from '../components/CopyText'
 import type { ChatContextData, ChatFinalData, ChatKind } from '../api/events'
 import { Badge } from '../components/Badge'
 import type { SourceTarget } from '../components/CitationChip'
@@ -49,17 +50,18 @@ export function Exchange({ data, titles, onAsk, onOpenSource }: {
 
   return (
     <li className="min-w-0 pb-[13px]">
-        <div className="border-l-2 border-ink bg-sheet-2 px-[9px] py-[6px]">
-          <h3 className="lab">Question {data.n}</h3>
+        <div className="chat-question">
+          <div className="flex items-center justify-between"><h3 className="lab">You</h3><CopyText text={data.question} label="Copy question" /></div>
           <p className="max-w-[72ch] pt-[2px] text-[13px] leading-[1.5]">{data.question}</p>
         </div>
 
-        <div className={`mt-[7px] ml-[7px] border px-[9px] py-[7px]
+        <div data-kind={kind ?? undefined} className={`chat-answer border
           ${declined ? 'unsigned' : 'border-rule-2 bg-sheet'}`}>
           <div className="mb-[5px] flex flex-wrap items-baseline gap-x-[7px] gap-y-[3px]
             border-b border-rule pb-[4px]">
             <h4 className="lab">{kind ? KIND_LABEL[kind] : 'Assistant'}</h4>
             <span className="flex-1" />
+            {final && <CopyText text={final.answer} label="Copy answer" />}
             {/* The grounding ledger, in view: the product's first principle is
                 that stripped citations are counted where the answer is read,
                 not in a footer below the fold. */}
@@ -90,7 +92,7 @@ export function Exchange({ data, titles, onAsk, onOpenSource }: {
             <div
               aria-live="polite"
               aria-busy="true"
-              className="max-w-[72ch] text-[12.5px] leading-[1.6] whitespace-pre-wrap"
+              className="stream-caret max-w-[72ch] text-[12.5px] leading-[1.6] whitespace-pre-wrap"
             >
               {data.text || (
                 <span className="text-ink-2">

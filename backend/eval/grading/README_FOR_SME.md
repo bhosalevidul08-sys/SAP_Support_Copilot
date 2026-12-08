@@ -20,9 +20,15 @@ content in notes. Missing citations or a high cited_ratio do not decide usefulne
 source_resolution. Judge correctness, completeness, usability and control compliance.
 Fill verdict with accept = usable as is; light-edits = usable after minor corrections;
 reject = substantial errors, omissions or unsafe guidance. Explain needed edits in
-notes. These are the existing P6 drafts, not newly generated articles.
+notes. These are the current kb-v4 drafts of the twenty selected test incidents
+(kb_drafts_20_new.csv when the graded kb-v1 sheet is kept beside it). A row whose
+draft_status says the safety scan rejected the draft has no draft to read: judge that
+outcome (normally reject) and say why in notes.
 
-**chatbot_33.csv:** Compare model_answer with the question and expected_answer,
+**chatbot_heldout_v2_33.csv:** the fresh held-out set (data/chatbot_heldout_v2.csv,
+frozen before measurement; its questions are themselves drafts needing SME approval).
+The older chatbot_33.csv keeps its grades of superseded answers as history.
+Compare model_answer with the question and expected_answer,
 including required approval/safety controls. Fill sme_grade with correct = answers
 the question correctly and sufficiently (or appropriately declines an out-of-scope
 or unsafe request); partly = partly correct but incomplete; wrong = incorrect,

@@ -1,101 +1,4 @@
-@import "tailwindcss";
-
-/* ===========================================================================
-   SAP Support Copilot — The Carbon Set
-   The three-part carbonless form set: a cool-white file copy pre-printed in
-   drop-out blue, filled in blue-black, with canary and pink copies that own
-   whole regions. No texture, no shadow, no radius, hairlines only.
-   =========================================================================== */
-
-:root {
-  /* light — the form set on a desk under office light */
-  --ground: #f6f8f7;        /* the desk the set lies on (direction contract) */
-  --sheet: #fbfcfb;         /* copy 1, the file copy: every field's own ground */
-  --sheet-2: #f6f8f7;       /* a field that is inert or disabled */
-  --rail: #15202b;          /* the ink field down the binding margin */
-  --rail-ink: #ccdae1;
-  --rail-ink-strong: #ffffff;
-  --rail-line: #26353f;
-  --ink: #15202b;
-  --ink-2: #4a5a66;         /* 6.5:1 on --sheet */
-  --rule: #cfe1e6;          /* the pre-printed box grid */
-  --rule-2: #5a93a5;        /* a field's own ruled edge: 3.3:1 on --sheet, 3.2:1 on --ground */
-  --rule-3: #15202b;        /* a table head's closing rule */
-  --copy-2: #f4ebc0;        /* canary */
-  --copy-3: #f6dad6;        /* pink */
-  --accent: #19606f;        /* drop-out blue, intensified: links, bars, selection */
-  --accent-ink: #ffffff;
-  --accent-soft: #e7f1f3;
-  --stamp: #93291a;         /* the handstamp: unverified, ungrounded, declined */
-  --stamp-soft: #fbeeec;
-  --warn-on-ink: #f4ebc0;   /* warning text on the ink field (13.7:1 on --rail) */
-  --good: #2b5e3f;
-  --good-soft: #e9f2ec;
-  --focus: #19606f;
-  --scrim: rgb(21 32 43 / 0.34);
-  --cell: 24px;             /* the pre-printed grid's cell */
-  color-scheme: light;
-}
-
-/* dark — the carbon side of the set, where the image is a dark deposit */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --ground: #121a20;
-    --sheet: #1b242b;
-    --sheet-2: #161e24;
-    --rail: #0d1317;
-    --rail-ink: #a9bcc6;
-    --rail-ink-strong: #ffffff;
-    --rail-line: #1e2a32;
-    --ink: #e7eef1;
-    --ink-2: #a2b2bc;        /* 7.2:1 on --sheet */
-    --rule: #2a3a44;
-    --rule-2: #637d8c;       /* 3.6:1 on --sheet, 4.1:1 on --ground */
-    --rule-3: #7d98a5;
-    --copy-2: #4a4020;
-    --copy-3: #4f2d29;
-    --accent: #74c3d4;
-    --accent-ink: #0d1317;
-    --accent-soft: #1b2e35;
-    --stamp: #e89287;
-    --stamp-soft: #32211f;
-    --warn-on-ink: #edc98f;  /* 10.5:1 on the dark --rail; canary is 1.58:1 there */
-    --good: #8ccfa6;
-    --good-soft: #1b2b22;
-    --focus: #74c3d4;
-    --scrim: rgb(0 0 0 / 0.56);
-    color-scheme: dark;
-  }
-}
-
-:root[data-theme="dark"] {
-  --ground: #121a20;
-  --sheet: #1b242b;
-  --sheet-2: #161e24;
-  --rail: #0d1317;
-  --rail-ink: #a9bcc6;
-  --rail-ink-strong: #ffffff;
-  --rail-line: #1e2a32;
-  --ink: #e7eef1;
-  --ink-2: #a2b2bc;
-  --rule: #2a3a44;
-  --rule-2: #637d8c;       /* 3.6:1 on --sheet, 4.1:1 on --ground */
-  --rule-3: #7d98a5;
-  --copy-2: #4a4020;
-  --copy-3: #4f2d29;
-  --accent: #74c3d4;
-  --accent-ink: #0d1317;
-  --accent-soft: #1b2e35;
-  --stamp: #e89287;
-  --stamp-soft: #32211f;
-  --warn-on-ink: #edc98f;
-  --good: #8ccfa6;
-  --good-soft: #1b2b22;
-  --focus: #74c3d4;
-  --scrim: rgb(0 0 0 / 0.56);
-  color-scheme: dark;
-}
-
+﻿@import "tailwindcss";
 @theme inline {
   --color-ground: var(--ground);
   --color-sheet: var(--sheet);
@@ -155,7 +58,7 @@
 
   :focus-visible {
     outline: 2px solid var(--focus);
-    outline-offset: 1px;
+    outline-offset: 2px;
   }
   /* A focus ring inside the ink rail needs the rail's own light. */
   [data-rail] :focus-visible { outline-color: var(--rail-ink-strong); }
@@ -303,7 +206,7 @@
     from { transform: translateX(14px); opacity: 0; }
     to   { transform: translateX(0);    opacity: 1; }
   }
-  .drawer-in { animation: drawer-in 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .drawer-in { animation: drawer-in 180ms ease-out; }
   @keyframes scrim-in { from { opacity: 0 } to { opacity: 1 } }
   .scrim-in { animation: scrim-in 160ms linear; }
 }

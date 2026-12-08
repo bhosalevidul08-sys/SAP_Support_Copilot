@@ -1,4 +1,4 @@
-import type { GetResponse } from '../api/client'
+﻿import type { GetResponse } from '../api/client'
 import { useIncidents } from '../api/hooks'
 import { Field } from '../components/Field'
 import { SkeletonLines } from '../components/Skeleton'
@@ -24,8 +24,9 @@ export function TriageIntro({ onUse }: {
   }, [])
 
   return (
-    <div className="flex min-h-0 flex-1 gap-[11px]">
+    <div className="triage-band flex min-h-0 flex-1 gap-[11px]">
       <Field label="What this screen does" className="min-w-0 flex-1">
+        <svg className="mb-4 text-accent" viewBox="0 0 136 32" width="136" height="32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M30 16h23m30 0h23"/><rect x="2" y="3" width="28" height="26" rx="6"/><rect x="54" y="3" width="28" height="26" rx="6"/><rect x="106" y="3" width="28" height="26" rx="6"/></svg>
         <ol className="max-w-[72ch] text-[13px] leading-[1.7]">
           <Point n={1}>
             <b>Routing</b> runs a three-stage cascade — module, then destination, then

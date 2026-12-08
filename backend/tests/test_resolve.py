@@ -243,6 +243,31 @@ def test_parse_answer_handles_a_step_on_the_steps_header_line() -> None:
     assert parsed["cited_ratio"] == pytest.approx(1.0)
 
 
+def test_step_n_lines_are_steps_and_still_need_their_own_citation() -> None:
+    """The ``Step N:`` shape qwen2.5:3b writes under chat-v2, bold or not.
+
+    Recognising it makes the grounding check *apply* to those lines -- before, they
+    were not steps at all, so an uncited one could never be flagged.
+    """
+    from app.citations import validate_markdown
+
+    answer = (
+        "**Step 1:** Review the open period intervals [SOP:SOP-FICO-01#2]\n"
+        "Step 2: Open the period with approval, citing nothing\n"
+        "Step 3 - Re-post as on the past ticket [INC:TRN-FICO-001]\n"
+    )
+    parsed = validate_markdown(answer, CONTEXT)
+    assert [step["n"] for step in parsed["steps"]] == [1, 2, 3]
+    assert [step["uncited"] for step in parsed["steps"]] == [False, True, False]
+    assert parsed["steps"][1]["text"] == "Open the period with approval, citing nothing"
+    assert parsed["cited_ratio"] == pytest.approx(2 / 3, abs=1e-3)
+
+
+def test_a_clock_time_is_not_a_step() -> None:
+    parsed = parse_answer("10:30 the job failed.\n2: also not a step", CONTEXT)
+    assert parsed["steps"] == []
+
+
 def test_parse_answer_on_an_empty_or_shapeless_answer() -> None:
     parsed = parse_answer("", CONTEXT)
     assert parsed == {

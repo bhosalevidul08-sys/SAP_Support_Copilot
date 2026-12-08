@@ -14,6 +14,11 @@ from pathlib import Path
 #: Repository root: backend/app/config.py -> backend/app -> backend -> repo root.
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
+# Recurring-problem candidate settings (see the threshold sweep in PROGRESS.md).
+PROBLEM_DISTANCE = 0.40
+PROBLEM_MIN_SIZE = 4
+PROBLEM_WEIGHTS = {"size": 0.40, "effort": 0.30, "coverage_gap": 0.20, "module_spread": 0.10}
+
 
 def _env_str(name: str, default: str) -> str:
     """Read a string environment variable, ignoring blanks."""
@@ -59,7 +64,7 @@ class Settings:
 
     Environment overrides: ``DATA_DIR``, ``EMBED_MODEL``, ``LLM_MODEL``,
     ``LLM_FALLBACK``, ``LLM_FAKE``, ``DEMO``, ``NUM_CTX``, ``TEMPERATURE``,
-    ``NUM_PREDICT``, ``LLM_KEEP_ALIVE``, ``K_INCIDENTS``, ``K_SOPS``,
+    ``NUM_PREDICT``, ``LLM_KEEP_ALIVE``, ``WARM_UP``, ``K_INCIDENTS``, ``K_SOPS``,
     ``CHAT_THRESHOLD``, ``GAP_THRESHOLD``, ``MESSAGE_FUZZY_THRESHOLD``,
     ``LINK_TITLE_WEIGHT``.
     """
@@ -84,6 +89,13 @@ class Settings:
     # --- modes ---
     llm_fake: bool = field(default_factory=lambda: _env_bool("LLM_FAKE"))
     demo: bool = field(default_factory=lambda: _env_bool("DEMO"))
+    #: Whether startup pre-loads the lazy singletons and sends one tiny generation, so
+    #: the first answer of a demo does not pay the ~8 s model load plus the MiniLM and
+    #: routing-artifact load. Defaults on in demo mode only: ``pytest`` and a plain
+    #: ``uvicorn`` dev server stay lazy unless ``WARM_UP=1`` is set.
+    warm_up: bool = field(
+        default_factory=lambda: _env_bool("WARM_UP", _env_bool("DEMO"))
+    )
 
     # --- LLM generation (sized for an 8 GB, CPU-only laptop) ---
     num_ctx: int = field(default_factory=lambda: _env_int("NUM_CTX", 4096))
@@ -98,7 +110,10 @@ class Settings:
     k_sops: int = field(default_factory=lambda: _env_int("K_SOPS", 3))
 
     # --- thresholds ---
-    chat_threshold: float = field(default_factory=lambda: _env_float("CHAT_THRESHOLD", 0.4205925))
+    #: ``python -m eval.tune_chat`` on the 48 authored validation questions (39 in scope,
+    #: 7 out of scope): midpoint of 0.342018 (highest out-of-scope) and 0.416635 (lowest
+    #: in-scope). P6's 0.4205925 came from 12 questions and declined that lowest one.
+    chat_threshold: float = field(default_factory=lambda: _env_float("CHAT_THRESHOLD", 0.3793265))
     gap_threshold: float = field(
         default_factory=lambda: _env_float("GAP_THRESHOLD", 0.4175223112106323)
     )
@@ -129,6 +144,15 @@ class Settings:
     def chatbot_test_csv(self) -> Path:
         """The held-out 33-question chatbot test set. Read-only, never used for tuning."""
         return self.data_dir / "chatbot_test_set_33.csv"
+
+    @property
+    def chatbot_heldout_csv(self) -> Path:
+        """The fresh held-out chatbot set (P9z), frozen before any measurement.
+
+        Read-only and never used for tuning; ``chatbot_heldout_v2.freeze.json`` beside it
+        records the SHA-256 the evaluator checks before scoring it.
+        """
+        return self.data_dir / "chatbot_heldout_v2.csv"
 
     @property
     def sop_steps_csv(self) -> Path:

@@ -14,6 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
@@ -231,11 +232,11 @@ def test_artifact_records_its_provenance(
         assert choice.stage == stage
         assert choice.C in routing.C_GRID
         assert choice.class_weight in routing.CLASS_WEIGHTS
-        assert choice.features in routing.FEATURE_SETS
+        assert choice.features in routing.feature_sets_for(stage)
         assert choice.family in routing.MODEL_FAMILIES
         # Every grid point is recorded, so the report can show what lost.
         assert len(choice.grid) == (
-            len(routing.FEATURE_SETS)
+            len(routing.feature_sets_for(stage))
             * len(routing.MODEL_FAMILIES)
             * len(routing.C_GRID)
             * len(routing.CLASS_WEIGHTS)
@@ -325,3 +326,187 @@ def test_triage_rejects_bad_requests(routing_model: routing.RoutingModel) -> Non
         blank = client.post("/api/triage", json={"text": "    "})
     assert blank.status_code == 400
     assert "empty" in blank.json()["detail"]
+
+
+# ------------------------------------------------------------- P9x: how stages are chosen
+
+
+def test_character_ngrams_add_features_without_replacing_the_word_block() -> None:
+    """The new feature set is the word vectoriser plus a character one, not instead."""
+    corpus = [
+        "posting period not open for account type S in OB52",
+        "transport stuck in the STMS import queue",
+        "SE16N edit mode was used on a production table",
+    ] * 3
+    word = routing.new_vectorizer("emb_tfidf").fit(corpus)
+    both = routing.new_vectorizer("emb_tfidf_char").fit(corpus)
+    word_width = word.transform(corpus).shape[1]
+    both_width = both.transform(corpus).shape[1]
+    assert both_width > word_width
+    # The word half is carried through unchanged, so the character block is additive.
+    assert both.transform(corpus)[:, :word_width].shape[1] == word_width
+
+
+def test_cross_val_accuracy_is_computed_on_the_rows_it_is_given() -> None:
+    """The stability half of the selection score, on a problem with a known answer."""
+    import numpy as np
+
+    features = np.vstack([np.zeros((20, 2)), np.ones((20, 2))])
+    labels = np.array(["a"] * 20 + ["b"] * 20)
+    assert routing.cross_val_accuracy("lr", 1.0, None, features, labels) == 1.0
+    shuffled = np.array(["a", "b"] * 20)
+    assert routing.cross_val_accuracy("lr", 1.0, None, features, shuffled) < 0.75
+
+
+def test_a_tie_on_the_composed_objective_goes_to_the_less_degenerate_stage() -> None:
+    """The tie-break that keeps a useless-but-accurate stage 2 from shipping.
+
+    Two configurations reach the same composed exact-team score. One answers the
+    majority class for everything; the other distinguishes the classes. The second must
+    win, because where the KPI cannot tell them apart the one that actually routes is
+    the better product -- this is the behaviour P3 flagged and did not fix.
+    """
+    import numpy as np
+
+    rows = 60
+    texts = ["own module team ticket"] * 48 + ["shared basis team ticket"] * 12
+    labels = np.array(["Own module team"] * 48 + ["Basis"] * 12)
+    embeddings = np.vstack([
+        np.tile([1.0, 0.0], (48, 1)), np.tile([0.0, 1.0], (12, 1))
+    ]).astype("float32")
+
+    _, _, choice, _ = routing._select_stage(
+        "destination",
+        train_texts=texts,
+        train_embeddings=embeddings,
+        train_labels=labels,
+        train_modules=None,
+        val_texts=texts[:rows],
+        val_embeddings=embeddings[:rows],
+        val_labels=labels[:rows],
+        val_modules=None,
+        modules=["Basis"],
+        # Every configuration scores the same, so only the tie-break can decide.
+        composed_score=lambda _predictions: 0.5,
+    )
+    assert choice.selected_by == "composed_exact_team"
+    assert choice.composed_exact_team == 0.5
+    # A stage that answered the majority class everywhere would score macro-F1 ~0.33 on
+    # two classes; the separating one scores 1.0.
+    assert choice.val_macro_f1 > 0.9
+
+
+def test_the_shipped_destination_stage_actually_routes_to_shared_teams(
+    routing_model: routing.RoutingModel, unified: pd.DataFrame
+) -> None:
+    """A destination stage that never names a shared team is not triage.
+
+    Measured on the validation rows, which is the data the stage was selected against.
+    """
+    rows = unified[(unified["split"] == "validation") & (unified["source"] == routing.TRN)]
+    predictions = routing.stage_predict(
+        "destination",
+        [routing.incident_text(row) for row in rows.to_dict(orient="records")],
+        module_labels=list(rows["module"]),
+        model=routing_model,
+    )
+    named = [item["label"] for item in predictions if item["label"] != routing.OWN_TEAM]
+    assert named, "stage 2 predicted 'Own module team' for every validation ticket"
+
+
+def test_every_stage_records_how_it_was_chosen(
+    routing_model: routing.RoutingModel,
+) -> None:
+    """The artifact has to say which rule picked each stage, not just what it picked."""
+    for stage, choice in routing_model.choices.items():
+        assert choice.selected_by in {"score", "composed_exact_team"}
+        assert 0.0 < choice.cv_accuracy <= 1.0
+        if choice.selected_by == "score":
+            assert choice.composed_exact_team is None
+            assert choice.score == pytest.approx(
+                0.5 * choice.val_accuracy + 0.5 * choice.cv_accuracy, abs=5e-4
+            )
+        else:
+            assert stage == "destination"
+            assert choice.composed_exact_team is not None
+
+
+# ----------------------------------------- P9y: stage-1 reference-data feature blocks
+
+
+@pytest.fixture(scope="session")
+def routing_catalog(settings: Settings) -> routing.RoutingCatalog:
+    """The message-code and SOP reference data stage 1 may read."""
+    return routing.load_routing_catalog(settings)
+
+
+def test_transaction_code_tokens_are_found_and_nothing_else() -> None:
+    """The regex takes real transaction codes and leaves numbers and identifiers."""
+    found = routing.transaction_codes(
+        "Use ME21N then VA02, FB08 and SM12 or SE16N; ME21N again. Not company code "
+        "4100, FY2026, S4HANA, ZSM12_CHECK, lower-case pa40 or message F5 201."
+    )
+    assert found == ["ME21N", "VA02", "FB08", "SM12", "SE16N"]
+
+
+def test_only_stage_1_searches_the_catalog_feature_sets() -> None:
+    """Stages 2 and 3 already receive stage 1's module, so their grids are unchanged."""
+    assert set(routing.STAGE1_EXTRA_FEATURE_SETS) <= set(routing.feature_sets_for("module"))
+    for stage in ("destination", "tier"):
+        assert routing.feature_sets_for(stage) == routing.FEATURE_SETS
+
+
+def test_the_catalog_is_reference_data_for_all_fifteen_modules(
+    routing_catalog: routing.RoutingCatalog, unified: pd.DataFrame
+) -> None:
+    """90 codes and 90 SOPs, every one filed under one of the 15 routing modules."""
+    assert len(routing_catalog.code_modules) == 90
+    assert routing_catalog.sop_vectors.shape == (90, 384)
+    assert set(routing_catalog.modules) == set(unified["module"])
+
+
+def test_catalog_blocks_read_codes_and_stay_silent_on_plain_prose(
+    routing_catalog: routing.RoutingCatalog,
+) -> None:
+    """A quoted code lights its catalog module; prose with no code lights nothing."""
+    module = routing_catalog.code_modules["F5201"]
+    texts = [
+        "Posting failed with message F5 201 and the user tried ME21N.",
+        "The finance team could not post journal entries on the first working day.",
+    ]
+    featurizer = routing.new_vectorizer("emb_tfidf_char_codes_sop", routing_catalog)
+    featurizer.fit(texts * 3)
+    assert featurizer.tx_vocabulary == ["ME21N"]
+
+    messages = featurizer.message_block(texts)
+    assert routing_catalog.modules[int(messages[0].argmax())] == module
+    assert not messages[1].any() and not featurizer.tx_block(texts)[1].any()
+    # Every block is unit norm where it fires, so none outweighs another by construction.
+    assert float((messages[0] ** 2).sum()) == pytest.approx(1.0)
+
+
+def test_sop_block_is_centred_unit_norm_and_points_at_the_right_procedure(
+    routing_catalog: routing.RoutingCatalog,
+) -> None:
+    """Embedding a SOP's own document must make its module the best-fitting one."""
+    featurizer = routing.CatalogFeaturizer("emb_tfidf_char_codes_sop", routing_catalog)
+    block = featurizer.sop_block(routing_catalog.sop_vectors[:6])
+    assert block.shape == (6, len(routing_catalog.modules))
+    assert np.allclose(np.linalg.norm(block, axis=1), 1.0, atol=1e-5)
+    owners = [routing_catalog.modules[int(row.argmax())] for row in block]
+    assert owners == list(routing_catalog.sop_modules[:6])
+
+
+def test_catalog_featurizer_survives_the_artifact_round_trip(
+    routing_catalog: routing.RoutingCatalog,
+) -> None:
+    """It is saved inside routing.joblib, so it has to pickle with its regex intact."""
+    import pickle
+
+    texts = ["message F5 201 in FB08", "nothing to see here at all"] * 2
+    featurizer = routing.new_vectorizer("emb_tfidf_codes", routing_catalog).fit(texts)
+    restored = pickle.loads(pickle.dumps(featurizer))
+    vectors = routing_catalog.sop_vectors[:4]
+    before = featurizer.transform(texts, vectors).toarray()
+    after = restored.transform(texts, vectors).toarray()
+    assert np.array_equal(before, after)

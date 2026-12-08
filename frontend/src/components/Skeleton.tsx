@@ -1,4 +1,4 @@
-/**
+﻿/**
  * A box awaiting its impression. Deliberately still: a repeat user watching
  * this a hundred times a day pays for every shimmer, and the stream's own
  * progress indicator already says work is happening.
@@ -11,7 +11,7 @@ export function Skeleton({ w = '100%', h = 13, className = '' }: {
   return (
     <span
       aria-hidden="true"
-      className={`block bg-rule ${className}`}
+      className={`skeleton-line block bg-rule ${className}`}
       style={{ width: typeof w === 'number' ? `${w}px` : w, height: `${h}px` }}
     />
   )

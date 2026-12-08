@@ -1,4 +1,4 @@
-/** Theme choice: system by default, the override persisted in localStorage. */
+﻿/** Theme choice: system by default, the override persisted in localStorage. */
 
 export type Theme = 'system' | 'light' | 'dark'
 
@@ -28,7 +28,7 @@ export function writeTheme(theme: Theme): void {
  */
 export function applyTheme(theme: Theme): void {
   const root = document.documentElement
-  if (theme === 'system') root.removeAttribute('data-theme')
+  if (theme === 'system') root.dataset.theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   else root.setAttribute('data-theme', theme)
 }
 

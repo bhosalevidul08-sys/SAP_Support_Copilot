@@ -20,7 +20,8 @@ type Parameters<T> = T extends { parameters: infer P } ? P : never
 type Part<T, K extends PropertyKey> = K extends keyof T ? NonNullable<T[K]> : never
 export type GetQuery<P extends GetPath> = Part<Parameters<Operation<P, 'get'>>, 'query'>
 export type PathParams<P extends keyof paths> = Part<Parameters<
-  P extends GetPath ? Operation<P, 'get'> : P extends PostPath ? Operation<P, 'post'> : never
+  P extends GetPath ? Operation<P, 'get'> : P extends PostPath ? Operation<P, 'post'>
+    : P extends PutPath ? Operation<P, 'put'> : never
 >, 'path'>
 
 type RequestOptions<P extends keyof paths> = {

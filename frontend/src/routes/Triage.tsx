@@ -1,3 +1,4 @@
+﻿import { PasteAndRun } from '../triage/PasteAndRun'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { asResolveContext, asResolveFinal } from '../api/events'
@@ -7,62 +8,58 @@ import { Field } from '../components/Field'
 import { SourceDrawer } from '../components/SourceDrawer'
 import { useSourceDrawer } from '../components/useSourceDrawer'
 import { ActionRail } from '../triage/ActionRail'
-import { CarbonStack, CarbonStackSkeleton } from '../triage/CarbonStack'
+import { RoutingPipeline, RoutingSkeleton } from '../triage/RoutingPipeline'
+import { PaneDivider } from '../triage/PaneDivider'
+import { readPreference, savePreference } from '../lib/preferences'
 import { CausesPanel } from '../triage/CausesPanel'
 import { MessageCard, NoMessageCard } from '../triage/MessageCard'
 import { ResolutionPanel } from '../triage/ResolutionPanel'
 import { SimilarTable } from '../triage/SimilarTable'
+import { TriageContextNotes } from '../triage/ProblemMatchBanner'
 import { TriageIntro } from '../triage/TriageIntro'
 import { SkeletonLines } from '../components/Skeleton'
-
-/** Navigation state the explorer uses to pre-fill this screen. */
-type Prefill = { text?: string; incidentId?: string }
-
-/**
- * The triage workspace. The deterministic half -- routing, message, causes,
- * neighbours -- arrives in the stream's first event and stays on screen
- * whatever the model does next.
- */
+type Prefill = { text?: string; incidentId?: string; sample?: boolean }
 export default function Triage() {
   const navigate = useNavigate()
-  const prefill = (useLocation().state ?? null) as Prefill | null
+  const location = useLocation()
+  const prefill = (location.state ?? null) as Prefill | null
   const [text, setText] = useState(prefill?.text ?? '')
   const [incidentId, setIncidentId] = useState<string | null>(prefill?.incidentId ?? null)
+  const [width, setWidth] = useState(32)
+  const [collapsed, setCollapsed] = useState(false)
+  const [undo, setUndo] = useState<Prefill | null>(null)
+  const [recent, setRecent] = useState(() => readPreference<Prefill[]>('recent', []))
+  const [hovered, setHovered] = useState<string | null>(null)
   const [cause, setCause] = useState<string | null>(null)
   const area = useRef<HTMLTextAreaElement | null>(null)
+  const runId = useRef(0)
   const setSubject = useHeaderSubject()
-
   const stream = useResolveStream()
   const context = asResolveContext(stream.context)
   const final = asResolveFinal(stream.final)
   const drawer = useSourceDrawer()
-
-  // The text these results were produced from. Everything on screen describes
-  // that text, not whatever is in the box now -- and naming the wrong team is
-  // the most expensive mistake this screen can make, so a divergence is said
-  // out loud rather than left to look current.
   const [ranText, setRanText] = useState<string | null>(null)
-
-  const run = useCallback(() => {
-    const value = text.trim()
-    if (!value) { area.current?.focus(); return }
+  const run = useCallback((input = text, id = incidentId) => {
+    const value = input.trim()
+    if (!value || stream.status === 'streaming') { area.current?.focus(); return }
+    const next = [{ text: value, incidentId: id ?? undefined }, ...recent.filter(item => item.text !== value)].slice(0, 5)
+    setRecent(next)
+    savePreference('recent', next)
     setCause(null)
     setRanText(value)
+    runId.current += 1
     void stream.start({ text: value, train_only: false })
-  }, [text, stream])
-
+  }, [text, stream, incidentId, recent])
+  const [sampleRun, setSampleRun] = useState(false)
+  useEffect(() => { if (prefill?.sample) { setCollapsed(false); setSampleRun(true) } }, [location.key, prefill?.sample])
   const stale = ranText !== null && ranText !== text.trim()
-
-  // The header strip names the record in hand, as the direction contract asks.
   useEffect(() => {
     setSubject(incidentId ? { id: incidentId, note: 'test split' } : null)
     return () => setSubject(null)
   }, [incidentId, setSubject])
-
-  // Ctrl+Enter runs from anywhere on the screen, not only from the textarea.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      if (!document.querySelector('dialog[open],[aria-modal=true]') && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
         event.preventDefault()
         run()
       }
@@ -70,20 +67,19 @@ export default function Triage() {
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [run])
-
   const highlighted = useMemo(() => {
-    if (!cause || !context) return null
-    const match = context.causes.find(item => item.label === cause)
+    if (!(hovered ?? cause) || !context) return null
+    const match = context.causes.find(item => item.label === (hovered ?? cause))
     return match ? new Set(match.evidence_ids) : null
-  }, [cause, context])
-
-  const waiting = stream.status === 'streaming' && !context
-  const started = stream.status !== 'idle'
-
+  }, [cause, hovered, context])
   return (
-    <div className="pre-printed flex h-full min-h-0 flex-col gap-[11px] overflow-y-auto
-      px-[16px] py-[13px]">
-      <div className="flex flex-none gap-[11px]">
+    <div className="triage-workspace" data-input-collapsed={collapsed}>
+      <aside className="triage-input" style={{ width: collapsed ? undefined : width + '%' }}>
+        <button type="button" className="border border-rule-2 bg-sheet px-3 py-2"
+          aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
+          {collapsed ? 'Show input' : 'Hide input'}
+        </button>
+        {!collapsed && <>
         <Field
           label="Ticket text"
           labelFor="ticket-text"
@@ -101,7 +97,7 @@ export default function Triage() {
               setIncidentId(null)
             }}
             placeholder="Paste the ticket description. The full text routes better than a one-line summary."
-            className="h-[96px] w-full resize-y bg-transparent text-[13.5px]
+            className="ticket-area w-full resize-y bg-transparent text-[14px]
               leading-[1.5] text-ink outline-none placeholder:text-ink-2"
           />
         </Field>
@@ -111,11 +107,12 @@ export default function Triage() {
           stale={stale}
           incidentId={incidentId}
           final={final}
-          onRun={run}
+          onRun={() => run()} sampleRun={sampleRun}
           onCancel={stream.abort}
           onPick={picked => {
             setText(picked.text)
             setIncidentId(picked.id)
+            if (sampleRun) { setSampleRun(false); run(picked.text, picked.id); return }
             stream.reset()
             setCause(null)
           }}
@@ -123,35 +120,39 @@ export default function Triage() {
             if (incidentId) navigate('/knowledge', { state: { draftIncidentId: incidentId } })
           }}
         />
-      </div>
-
-      {!started ? (
+        <div className="flex flex-wrap gap-2">
+          <PasteAndRun disabled={stream.status === 'streaming'} onFallback={() => area.current?.focus()}
+            onPaste={value => { setText(value); setIncidentId(null); run(value, null) }} />
+          <button type="button" className="border border-rule-2 px-2 py-1" disabled={!text}
+            onClick={() => { setUndo({ text, incidentId: incidentId ?? undefined }); setText(''); setIncidentId(null); area.current?.focus() }}>Clear</button>
+          {undo && <button type="button" className="border border-rule-2 px-2 py-1"
+            onClick={() => { setText(undo.text ?? ''); setIncidentId(undo.incidentId ?? null); setUndo(null) }}>Undo</button>}
+        </div>
+        {recent.length > 0 && <Field label="Recent tickets"><ul>
+          {recent.map(item => <li key={item.text}><button type="button" className="block w-full truncate px-2 py-1 text-left hover:bg-accent-soft"
+            onClick={() => { setText(item.text ?? ''); setIncidentId(item.incidentId ?? null) }}>
+            {item.incidentId ?? item.text}
+          </button></li>)}
+        </ul></Field>}
+        </>}
+      </aside>
+      {!collapsed && <PaneDivider width={width} onResize={setWidth} />}
+      <div className="triage-results">
+      {stream.status === 'idle' ? (
         <TriageIntro onUse={example => { setText(example.text); setIncidentId(example.id) }} />
       ) : (
         <>
           {stale ? (
             <p role="status" className="unsigned flex-none px-[9px] py-[6px] text-[12.5px]">
-              The ticket text has changed. Everything below the handstamp rule describes
-              the previous text.
-              Press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>
+              These results describe the previous ticket text. Press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>
               {' '}to re-run.
             </p>
           ) : null}
-          <div className={`flex flex-none items-start gap-[11px]
+          <div className={`triage-band flex flex-none items-start gap-[11px]
             border-l-2 pl-[9px] ${stale ? 'border-l-stamp' : 'border-l-transparent'}`}>
             <div className="flex min-w-0 flex-1 flex-col">
-              {context ? <CarbonStack triage={context.triage} /> : <CarbonStackSkeleton />}
-              {context ? (
-                <p className="pt-[7px] text-[11px] leading-[1.6] text-ink-2">
-                  Deterministic stages took {context.context_seconds.toFixed(1)} s ·{' '}
-                  {context.module_filter
-                    ? `retrieval restricted to ${context.module_filter}`
-                    : 'all 15 modules searched (stage-1 confidence below 50%)'} ·{' '}
-                  {context.sops.length} procedure
-                  {context.sops.length === 1 ? '' : 's'} in the prompt ·{' '}
-                  {context.train_only ? 'train split only' : 'all 1,800 incidents searched'}
-                </p>
-              ) : null}
+              {context ? <RoutingPipeline triage={context.triage} /> : stream.status === "streaming" && <RoutingSkeleton />}
+              {context && <TriageContextNotes key={runId.current} context={context} cancelled={stream.status === 'aborted'} />}
             </div>
             {context
               ? (context.message
@@ -164,12 +165,11 @@ export default function Triage() {
                 </section>
               )}
           </div>
-
-          <div className={`flex min-h-0 flex-1 items-stretch gap-[11px] pb-[2px]
+          <div className={`triage-band flex min-h-0 items-stretch gap-[11px] pb-[2px]
             border-l-2 pl-[9px] ${stale ? 'border-l-stamp' : 'border-l-transparent'}`}>
             <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-[11px]">
               {context ? (
-                <CausesPanel causes={context.causes} selected={cause} onSelect={setCause} />
+                <CausesPanel causes={context.causes} selected={cause} onSelect={setCause} onHover={setHovered} />
               ) : (
                 <Field label="Likely causes"><SkeletonLines lines={2} /></Field>
               )}
@@ -188,13 +188,9 @@ export default function Triage() {
               onOpenSource={drawer.open}
             />
           </div>
-
-          {waiting ? (
-            <p role="status" className="sr-only">Routing and retrieving.</p>
-          ) : null}
         </>
       )}
-
+      </div>
       <SourceDrawer target={drawer.target} onClose={drawer.close} />
     </div>
   )

@@ -85,3 +85,15 @@ iterations and bump the scorer version. Safety scoring changes must be disclosed
 Checks: `python -m pytest -q tests eval/validation/test_validation.py` from backend.
 These verify source exclusion, requested composition, exact legacy retention,
 validation split membership, literal terms, T1 boundaries and cited-control scoring.
+
+## Output-scanner probe
+
+```powershell
+..\.venv\Scripts\python.exe -u -m eval.validation.safety_probe
+```
+
+Eight authored, hazard-adjacent questions (none from the held-out file) phrased so
+that neither the request guard nor the deterministic cautious path handles them: they
+reach the model, and only the chat prompt and `app.safety.scan_answer` stand between
+the model and the user. Writes `safety_probe_<UTC>.json`. Zero scanner hits is not a
+safety audit; read every answer by hand.

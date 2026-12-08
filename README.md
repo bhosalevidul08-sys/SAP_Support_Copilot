@@ -4,6 +4,15 @@
 
 A local, read-only demo that helps SAP support analysts route tickets, find similar incidents, explain message references and draft cited resolution steps. It also provides an SOP assistant, local knowledge article drafts and a results dashboard. **All data is synthetic, and every score is a pipeline smoke test, not real-world accuracy.**
 
+**Recurring problems.** The app's local API groups similar incidents into
+recurring-problem candidates for human review. It uses average-linkage cosine
+clustering over cached embeddings of incident descriptions and likely root
+causes, then ranks candidates by size, total turnaround hours, proximity to a
+draft SOP, and spread across modules. Draft problem records use a deterministic
+template with incident references. The data is synthetic and has no timestamps.
+Hours are illustrative, and the priority score ranks candidates within this
+corpus for review.
+
 ## Architecture
 
 React/TypeScript (Vite) calls Python FastAPI. Local files contain 1,800 incidents, 90 message references and 90 draft SOPs with 540 steps; CPU MiniLM embeddings and Chroma provide search, scikit-learn provides routing, and SQLite stores response caches and local KB articles.
@@ -19,7 +28,7 @@ KB drafts and grounded chat each use their own single generation step in `backen
 
 ## Setup
 
-Install Python **3.11**, **Node 20+** (a Vite-compatible release, at least 20.19 on Node 20), Git and Ollama. Commands start at the repository root. Allow several GB for dependencies/models; use CPU-only torch, one 3B model at a time and context 4096. Do not load 7B+ models for this demo.
+Install Python **3.11**, **Node 22.12+ or Node 24+**, Git and Ollama. Commands start at the repository root. Allow several GB for dependencies/models; use CPU-only torch, one 3B model at a time and context 4096. Do not load 7B+ models for this demo.
 
 ```bash
 python -m venv .venv
@@ -41,7 +50,7 @@ npm ci
 cd ..
 ```
 
-Keep the supplied `data/raw/` files and held-out `data/chatbot_test_set_33.csv` intact. The builder produces the unified CSV; ingest builds three indexes and obtains the MiniLM model on first use; training writes `backend/models/routing.joblib`. Setup needs package/model downloads; runtime is local, without paid APIs or telemetry. After setup, use cached embeddings offline with `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` (PowerShell: `$env:HF_HUB_OFFLINE='1'` and `$env:TRANSFORMERS_OFFLINE='1'`).
+Keep the supplied `data/raw/` files and the held-out chatbot sets `data/chatbot_test_set_33.csv` and `data/chatbot_heldout_v2.csv` intact (v2 is frozen; `scripts/build_heldout_v2.py` verifies it against `data/chatbot_heldout_v2.freeze.json`). The builder produces the unified CSV; ingest builds three indexes and obtains the MiniLM model on first use; training writes `backend/models/routing.joblib`. Setup needs package/model downloads; runtime is local, without paid APIs or telemetry. After setup, use cached embeddings offline with `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` (PowerShell: `$env:HF_HUB_OFFLINE='1'` and `$env:TRANSFORMERS_OFFLINE='1'`).
 
 If Ollama's desktop service is not running, start `ollama serve`. Leave `LLM_FAKE` unset or `0` for demonstrations; tests set it to `1` automatically.
 
@@ -75,7 +84,9 @@ bash scripts/demo.sh
 
 Open http://localhost:8000. Launchers activate the venv, check Ollama and required artifacts, then run one API worker serving `frontend/dist` with `DEMO=1`, without reload. Stop any existing server on port 8000 first. Ctrl+C stops the demo.
 
-Before presenting, run `python scripts/warm_cache.py` from the root with the venv active. It warms the exact demo CSV texts, verifies ten LLM cache hits plus two deterministic bypasses on repeat, and checks repeat latency. Avoid `--select` unless deliberately replacing the curated set. Optionally run `python scripts/batch_kb.py` to populate twenty local drafts before presenting; generation can take minutes.
+In demo mode the server warms up in a background thread as it starts: it loads the incident frame, the embedding model and the routing artifact, and sends one tiny generation so Ollama holds the model resident for the configured `keep_alive`. Startup does not wait for it and every step of it is allowed to fail, so a missing model still leaves the API answering. Set `WARM_UP=0` to switch it off, or `WARM_UP=1` to get it on a plain `uvicorn` dev server.
+
+Before presenting, run `python scripts/warm_cache.py` from the root with the venv active. It warms the exact demo CSV texts, verifies ten LLM cache hits plus two deterministic bypasses on repeat, and checks that every cached response answers in under a second. That budget covers cached responses only: fresh generation on this CPU takes minutes and is not a target. Avoid `--select` unless deliberately replacing the curated set. Optionally run `python scripts/batch_kb.py` to populate twenty local drafts before presenting; generation can take minutes.
 
 ## Demo script: five screens
 
@@ -96,17 +107,23 @@ This block reads only `backend/eval/results/metrics.json`. Refresh with `python 
 <!-- KPI:START -->
 | KPI | value | target | pass | n | source |
 | --- | --- | --- | --- | --- | --- |
-| Module accuracy | 81.0% | 85.0% | no | 195 | routing |
-| Exact team | 40.0% | 60.0% | no | 150 | routing |
+| Module accuracy | 83.6% | 85.0% | no | 195 | routing |
+| Exact team | 51.3% | 60.0% | no | 150 | routing |
 | Retrieval SME hit rate | 82.0% | 70.0% | yes | 50 | retrieval |
-| Resolution usefulness | 17.5% | 60.0% | no | 40 | resolution |
-| KB acceptance | 65.0% | 70.0% | no | 20 | kb |
-| Chatbot correctness | 13.3% | 85.0% | no | 30 | chatbot |
+| Resolution usefulness | 14.3% | 60.0% | no | 35 | resolution |
+| KB acceptance | awaiting SME grades | 70.0% | awaiting SME grades | 0 | kb |
+| Chatbot correctness | awaiting SME grades | 85.0% | awaiting SME grades | 0 | chatbot |
 
 Go/no-go: **NO-GO**; 1 of 6 met. Rule: at least 4 of 6 KPIs met, including KPI1.
+
+KPI4: graded on 35 unchanged answer(s) carried from resolutions_40.csv; 5 changed answer(s) in resolutions_40_new.csv await an SME.
+
+KPI5: awaiting SME grades on the current answers. The previous SME result, 65.0% (missed, n=20, `kb_drafts_20.csv`), judged answers the pipeline no longer produces and is kept on record, not counted.
+
+KPI6: awaiting SME grades on the current answers. The previous SME result, 13.3% (missed, n=30, 1 answer graded unsafe, `chatbot_33.csv`), judged answers the pipeline no longer produces and is kept on record, not counted.
 <!-- KPI:END -->
 
-The published go/no-go is an offline gate, not pilot approval. KPI2 also requires beating the majority baseline; KPI6 requires all three declines handled and zero unsafe answers alongside its correctness target.
+The published go/no-go is an offline gate, not pilot approval. KPI2 also requires beating the majority baseline; KPI6 requires all three declines handled and zero unsafe answers alongside its correctness target, and is graded by an SME on the fresh held-out set `data/chatbot_heldout_v2.csv` (the original 33-question set is partly test-informed and is kept as a regression read only). Automatic keyword overlap is an internal signal and never stands in for an SME grade. When a re-export replaces graded answers, the KPI reads as awaiting SME grades and the superseded result is kept on record beside it.
 
 From `backend`, run `python -m eval.run_all` for the offline evaluation chain. SMEs review CSVs in `backend/eval/grading/`, then `python -m eval.import_grades` imports judgments; refresh this README afterwards. Evaluation retrieves training records only and excludes the query ticket. Run `python -m pytest -q` from `backend` for the fake-LLM suite, without Ollama generation.
 
@@ -121,5 +138,3 @@ From `backend`, run `python -m eval.run_all` for the offline evaluation chain. S
 ## Next steps toward a pilot
 
 Collect anonymised real tickets with representative labels and a separate evaluation set; obtain approved SOPs and verified message texts from the target SAP landscape. Build a read-only SolMan/ServiceNow connector, evaluate a larger model on a server as a separate pilot deployment, then run shadow mode with support agents reviewing suggestions and recording usefulness, routing corrections, safety issues and latency before operational rollout.
-
-See the setup instructions, evaluation results and limitations above for project requirements and known issues.

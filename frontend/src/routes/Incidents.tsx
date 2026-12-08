@@ -1,3 +1,4 @@
+﻿import { readPreference, savePreference } from '../lib/preferences'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
@@ -13,25 +14,29 @@ import { EMPTY_FILTERS } from '../incidents/filters'
 import type { Filters } from '../incidents/filters'
 import { IncidentsTable } from '../incidents/IncidentsTable'
 import { useDebounced } from '../lib/useDebounced'
-
 type Sort = NonNullable<GetQuery<'/api/incidents'>['sort']>
 const PAGE_SIZE = 50
-
 /** The whole corpus, filterable and sortable, with a detail panel beside it. */
 export default function Incidents() {
   const navigate = useNavigate()
   // A screen can send one incident here to be opened -- a gap cluster's sample,
   // for instance. The id is searched for as well as selected, so the row behind
   // the detail panel is the one being read rather than page 1 of 36.
-  const incoming = (useLocation().state as { incidentId?: string } | null)?.incidentId
+  const location = useLocation()
+  const incoming = (location.state as { incidentId?: string } | null)?.incidentId
   const [filters, setFilters] = useState<Filters>(
-    incoming ? { ...EMPTY_FILTERS, q: incoming } : EMPTY_FILTERS)
+    () => incoming ? { ...EMPTY_FILTERS, q: incoming } : readPreference("incident-filters", EMPTY_FILTERS))
   const [page, setPage] = useState(1)
   const [sort, setSort] = useState<Sort | null>(null)
   const [order, setOrder] = useState<'asc' | 'desc'>('asc')
   const [selected, setSelected] = useState<string | null>(incoming ?? null)
   const setSubject = useHeaderSubject()
-
+  useEffect(() => {
+    if (!incoming) return
+    setFilters({ ...EMPTY_FILTERS, q: incoming })
+    setSelected(incoming)
+    setPage(1)
+  }, [incoming, location.key])
   const q = useDebounced(filters.q, 300)
   const query = useMemo(() => ({
     q: q || undefined,
@@ -45,11 +50,9 @@ export default function Incidents() {
     page_size: PAGE_SIZE,
   }), [q, filters.module, filters.support_team, filters.source, filters.split,
     sort, order, page])
-
   const list = useIncidents(query)
   const detail = useIncident(selected ?? undefined)
   const pages = list.data ? Math.max(1, Math.ceil(list.data.total / PAGE_SIZE)) : 1
-
   // The detail aside reads as a drawer, so it answers to Escape like one and
   // hands focus back to the row button that opened it.
   const opener = useRef<HTMLElement | null>(null)
@@ -71,21 +74,18 @@ export default function Incidents() {
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [selected, closeDetail])
-
   useEffect(() => {
     setSubject(selected ? { id: selected } : null)
     return () => setSubject(null)
   }, [selected, setSubject])
-
-  const changeFilters = (next: Filters) => { setFilters(next); setPage(1) }
+  const changeFilters = (next: Filters) => { setFilters(next); savePreference("incident-filters", next); setPage(1) }
   const changeSort = (key: Sort) => {
     if (sort === key) setOrder(current => (current === 'asc' ? 'desc' : 'asc'))
     else { setSort(key); setOrder('asc') }
     setPage(1)
   }
-
   return (
-    <div className="flex h-full min-h-0">
+    <div className="incidents-workspace flex h-full min-h-0">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <FilterBar
           filters={filters}
@@ -93,12 +93,12 @@ export default function Incidents() {
           onChange={changeFilters}
           onReset={() => changeFilters(EMPTY_FILTERS)}
         />
-
         {list.isError ? (
           <div className="px-[16px] py-[13px]">
             <p className="unsigned max-w-[72ch] px-[9px] py-[7px] text-[13px]">
               {list.error instanceof Error ? list.error.message
                 : 'The incident list could not be read.'}
+              <Button className="ml-2" onClick={() => void list.refetch()}>Retry</Button>
             </p>
           </div>
         ) : list.data?.items.length === 0 ? (
@@ -115,7 +115,9 @@ export default function Incidents() {
           </div>
         ) : (
           <IncidentsTable
-            page={list.data}
+            page={list.data} search={q}
+            onTriage={(id, text) => navigate("/", { state: { incidentId: id, text } })}
+            onDraft={id => navigate("/knowledge", { state: { draftIncidentId: id } })}
             isFetching={list.isFetching}
             sort={sort}
             order={order}
@@ -124,7 +126,6 @@ export default function Incidents() {
             onSelect={select}
           />
         )}
-
         <div className="flex flex-none items-center gap-[10px] border-t border-rule-3
           bg-sheet px-[16px] py-[7px] text-[12.5px]">
           <Button onClick={() => setPage(value => Math.max(1, value - 1))}
@@ -149,11 +150,10 @@ export default function Incidents() {
           <span className="lab">50 per page · server-side</span>
         </div>
       </div>
-
       {selected ? (
         <aside
           aria-label={`Incident ${selected}`}
-          className="flex w-[480px] flex-none flex-col border-l border-rule-3 bg-sheet"
+          className="incident-detail drawer-in flex w-[480px] flex-none flex-col border-l border-rule-3 bg-sheet"
         >
           <header className="flex flex-none items-center gap-[9px] border-b
             border-rule-3 bg-ground px-[14px] py-[8px]">
@@ -165,7 +165,6 @@ export default function Incidents() {
               <X size={13} aria-hidden="true" /> Esc
             </Button>
           </header>
-
           <div className="flex flex-none gap-[6px] border-b border-rule px-[14px] py-[8px]">
             <Button
               variant="primary"
@@ -182,7 +181,6 @@ export default function Incidents() {
               Draft KB article
             </Button>
           </div>
-
           <div className="min-h-0 flex-1 overflow-y-auto px-[14px] py-[11px]">
             {detail.isPending ? <SkeletonLines lines={8} /> : null}
             {detail.isError ? (

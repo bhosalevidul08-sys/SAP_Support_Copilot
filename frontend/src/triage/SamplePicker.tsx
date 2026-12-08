@@ -1,3 +1,4 @@
+﻿import { ModuleTag } from '../components/ModuleTag'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { ChevronDown } from 'lucide-react'
@@ -9,15 +10,20 @@ import { SkeletonLines } from '../components/Skeleton'
  * Pick a ticket from the held-out test split, so a demo never routes something
  * the classifier trained on.
  */
-export function SamplePicker({ onPick }: {
+export function SamplePicker({ onPick, autoOpen }: {
+  autoOpen: boolean
   onPick: (incident: { id: string; text: string }) => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(autoOpen)
+  const [query, setQuery] = useState('')
+  const [module, setModule] = useState('')
   const box = useRef<HTMLDivElement | null>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const { data, isPending, isError } = useIncidents(
     { split: 'test', page_size: 40, sort: 'id' },
   )
+
+  useEffect(() => { if (autoOpen) setOpen(true) }, [autoOpen])
 
   useEffect(() => {
     if (!open) return
@@ -29,7 +35,7 @@ export function SamplePicker({ onPick }: {
     }
     // Focus the first ticket, so the menu is usable from the keyboard at all.
     requestAnimationFrame(() => {
-      box.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+      box.current?.querySelector<HTMLElement>('input')?.focus()
     })
     document.addEventListener('keydown', onKeyDown)
     document.addEventListener('mousedown', onPointerDown)
@@ -42,8 +48,9 @@ export function SamplePicker({ onPick }: {
   const moveFocus = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp'
       && event.key !== 'Home' && event.key !== 'End') return
+    if (event.target instanceof HTMLInputElement && event.key !== 'ArrowDown') return
     event.preventDefault()
-    const found = box.current?.querySelectorAll<HTMLElement>('[role="menuitem"]')
+    const found = box.current?.querySelectorAll<HTMLElement>('[data-sample-item]')
     const items = found ? Array.from(found) : []
     if (items.length === 0) return
     const current = items.indexOf(document.activeElement as HTMLElement)
@@ -60,7 +67,7 @@ export function SamplePicker({ onPick }: {
         ref={trigger}
         full
         aria-expanded={open}
-        aria-haspopup="menu"
+
         onClick={() => setOpen(value => !value)}
         className="flex items-center justify-between"
       >
@@ -69,29 +76,40 @@ export function SamplePicker({ onPick }: {
       </Button>
       {open ? (
         <div
-          role="menu"
+          role="region"
           aria-label="Test-split tickets"
           onKeyDown={moveFocus}
-          className="absolute right-0 top-[calc(100%+3px)] z-30 max-h-[340px] w-[520px]
+          className="mt-2 max-h-[340px] w-full rounded-xl
             overflow-y-auto border border-ink bg-sheet"
         >
           <p className="lab sticky top-0 border-b border-rule bg-sheet px-[9px]
             py-[5px]">
             Test split only — never seen in training
           </p>
+          <div className="grid gap-2 p-2">
+            <input type="search" aria-label="Search sample tickets" value={query}
+              onChange={event => setQuery(event.target.value)} className="w-full border border-rule-2 p-2" />
+            <div className="flex flex-wrap gap-1">
+              {['', ...new Set(data?.items.map(item => item.module))].map(value => (
+                <button key={value} type="button" aria-pressed={module === value}
+                  className="border border-rule-2 px-2 py-1 aria-pressed:bg-accent-soft"
+                  onClick={() => setModule(value)}>{value || 'All modules'}</button>
+              ))}
+            </div>
+          </div>
           {isPending ? <div className="px-[9px] py-[7px]"><SkeletonLines lines={5} /></div> : null}
           {isError ? (
             <p className="px-[9px] py-[7px] text-[13px] text-stamp">
               The incident list could not be read. Is the API running on port 8000?
             </p>
           ) : null}
-          {data?.items.map((item, index) => (
+          {data?.items.filter(item => (!module || item.module === module) &&
+            (item.id + " " + item.description).toLowerCase().includes(query.trim().toLowerCase())).map(item => (
             <button
               key={item.id}
               type="button"
-              role="menuitem"
-              /* One tab stop for the whole menu; Up/Down move between items. */
-              tabIndex={index === 0 ? 0 : -1}
+
+              data-sample-item
               onClick={() => {
                 onPick({ id: item.id, text: item.description })
                 setOpen(false)
@@ -102,7 +120,7 @@ export function SamplePicker({ onPick }: {
             >
               <span className="flex items-baseline gap-[8px]">
                 <span className="font-mono text-[12.5px] font-semibold">{item.id}</span>
-                <span className="lab">{item.module}</span>
+                <ModuleTag module={item.module} />
               </span>
               <span className="mt-[2px] block truncate text-[12.5px] text-ink-2">
                 {item.description.slice(0, 80)}

@@ -668,3 +668,104 @@ class ChatRequest(BaseModel):
     """Bounded chat history."""
     model_config = ConfigDict(extra='forbid')
     messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+
+ProblemSort = Literal["priority", "size", "effort", "coverage"]
+ProblemRecordStatus = Literal["draft", "approved"]
+
+
+class ProblemMatch(BaseModel):
+    id: str = Field(description="Stable recurring-problem candidate id.")
+    label: str = Field(description="Candidate label derived from incident text.")
+    size: int = Field(description="Number of member incidents.")
+    priority: float = Field(description="Relative priority score from zero to one.")
+    dominant_module: str = Field(description="Module with the most member incidents.")
+
+
+class ProblemPriority(BaseModel):
+    size: float = Field(description="Min-max normalized member count.")
+    effort: float = Field(description="Min-max normalized total synthetic turnaround hours.")
+    coverage_gap: float = Field(description="One minus min-max normalized best SOP similarity.")
+    module_spread: float = Field(description="Min-max normalized share outside the dominant module.")
+
+
+class ProblemSummary(ProblemMatch):
+    components: ProblemPriority = Field(description="Four inputs to the priority score.")
+    dominant_module_share: float = Field(description="Fraction of members in the dominant module.")
+    best_sop_similarity: float = Field(description="Cosine similarity to the nearest draft SOP.")
+    total_hours: float = Field(description="Total illustrative synthetic turnaround hours.")
+
+
+class ProblemPage(BaseModel):
+    items: list[ProblemSummary] = Field(description="Current page of candidates.")
+    total: int = Field(description="Number of candidates matching the filters.")
+    page: int = Field(description="Requested one-based page.")
+    page_size: int = Field(description="Maximum number of items on the page.")
+    modules: list[str] = Field(description="Dominant modules represented across all candidates.")
+    candidate_count: int = Field(description="Number of candidates before filtering.")
+    largest_size: int = Field(description="Size of the largest candidate before filtering.")
+
+
+class ProblemCount(BaseModel):
+    label: str = Field(description="Module, source, destination or team name.")
+    count: int = Field(description="Number of members with this value.")
+
+
+class ProblemTheme(BaseModel):
+    text: str = Field(description="Representative one-line root cause.")
+    count: int = Field(description="Number of members represented by this theme.")
+    example_ids: list[str] = Field(description="Example member incident ids.")
+    categories: list[str] = Field(description="Root-cause categories recorded on SYN members.")
+
+
+class ProblemIncident(BaseModel):
+    id: str = Field(description="Member incident id.")
+    module: str = Field(description="Member incident's SAP module.")
+    description: str = Field(description="Cleaned incident text.")
+    root_cause: str = Field(description="One-line likely root cause from the incident.")
+
+
+class ProblemSop(BaseModel):
+    sop_id: str = Field(description="Nearest draft SOP id.")
+    title: str = Field(description="Nearest draft SOP title.")
+
+
+class ProblemDetail(ProblemSummary):
+    module_counts: list[ProblemCount] = Field(description="Number of members by module.")
+    source_mix: list[ProblemCount] = Field(description="Member counts for TRN and SYN sources.")
+    destinations: list[ProblemCount] = Field(description="Three most common routing destinations.")
+    teams: list[ProblemCount] = Field(description="Three most common member support teams.")
+    themes: list[ProblemTheme] = Field(description="Up to three probable root-cause themes.")
+    medoid_id: str = Field(description="Member closest to the candidate centroid.")
+    representatives: list[str] = Field(description="Three member ids closest to the centroid.")
+    median_hours: float = Field(description="Median illustrative synthetic turnaround hours.")
+    best_sop: ProblemSop = Field(description="Draft SOP closest to the candidate centroid.")
+    is_gap: bool = Field(description="Best SOP similarity falls below the Knowledge gap threshold.")
+    member_sop_ids: list[str] = Field(description="SOP ids explicitly linked to SYN members.")
+    members: list[ProblemIncident] = Field(description="Up to 50 member incident briefs.")
+    draft_md: str = Field(description="Deterministic markdown template filled from candidate data.")
+
+
+class ProblemMatchRequest(BaseModel):
+    model_config = _STRICT
+    incident_ids: list[str] = Field(max_length=100, description="Incident ids to match.")
+
+
+class ProblemMatches(BaseModel):
+    matches: dict[str, ProblemMatch | None] = Field(description="Membership for each requested id.")
+    best: ProblemMatch | None = Field(description="Candidate matching the most distinct ids.")
+
+
+class ProblemRecordEdit(BaseModel):
+    model_config = _STRICT
+    content_md: str = Field(min_length=1, max_length=100_000, description="Edited record markdown.")
+
+
+class ProblemRecord(BaseModel):
+    id: int = Field(description="Local problem record id.")
+    problem_id: str = Field(description="Recurring-problem candidate id.")
+    status: ProblemRecordStatus = Field(description="Human approval state of the current revision.")
+    title: str = Field(description="Record title from its markdown heading.")
+    content_md: str = Field(description="Current local markdown revision.")
+    created_at: str = Field(description="UTC timestamp of record creation.")
+    updated_at: str = Field(description="UTC timestamp of the latest record change.")
+    approved_at: str | None = Field(description="UTC approval timestamp, if currently approved.")

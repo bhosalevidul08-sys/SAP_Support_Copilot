@@ -49,11 +49,27 @@ def get(article_id: int) -> dict[str, Any] | None:
     return dict(row) if row else None
 
 
-def list_articles(status: str | None = None) -> list[dict[str, Any]]:
-    """List articles, optionally filtered by status."""
+#: A draft is superseded once a newer article exists for the same incident -- what a
+#: regenerated batch produces. Superseded drafts stay in the table (nothing is deleted
+#: and each is still readable by id); the register simply lists the current one.
+#: Approved articles are never superseded: a person signed them off.
+_CURRENT = ("(status='approved' OR NOT EXISTS (SELECT 1 FROM kb_articles newer "
+            "WHERE newer.incident_id=kb_articles.incident_id AND newer.id>kb_articles.id))")
+
+
+def list_articles(status: str | None = None, *,
+                  include_superseded: bool = False) -> list[dict[str, Any]]:
+    """List articles, newest first, optionally filtered by status.
+
+    Drafts superseded by a newer article for the same incident are left out unless
+    ``include_superseded`` is set.
+    """
+    clauses = [] if include_superseded else [_CURRENT]
+    if status:
+        clauses.append('status=?')
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ''
     with connect() as db:
-        rows = db.execute('SELECT * FROM kb_articles' +
-                          (' WHERE status=?' if status else '') + ' ORDER BY id DESC',
+        rows = db.execute(f'SELECT * FROM kb_articles{where} ORDER BY id DESC',
                           (status,) if status else ()).fetchall()
     return [dict(row) for row in rows]
 

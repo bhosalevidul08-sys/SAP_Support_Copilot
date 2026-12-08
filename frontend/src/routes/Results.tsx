@@ -1,5 +1,6 @@
-import { useMetrics } from '../api/hooks'
+﻿import { useMetrics } from '../api/hooks'
 import { Field } from '../components/Field'
+import { Button } from '../components/Button'
 import { SkeletonLines } from '../components/Skeleton'
 import { ChatbotTable } from '../results/ChatbotTable'
 import { ConfusionGrid } from '../results/ConfusionGrid'
@@ -29,17 +30,17 @@ export default function Results() {
   const empty = !query.isPending && Object.keys(metrics ?? {}).length === 0
 
   return (
-    <div className="pre-printed h-full min-h-0 overflow-y-auto px-[16px] py-[13px]">
-      <div className="flex max-w-[1180px] flex-col gap-[11px]">
+    <div className="results-workspace pre-printed h-full min-h-0 overflow-y-auto p-4">
+      <div className="mx-auto flex max-w-[1320px] flex-col gap-4">
         {/* The sheet's own masthead. The statement keeps its reading measure;
             the run stamp sits out on the label row, where the width the box
             actually has is, rather than trailing the prose at 66ch and
             leaving half an 1180px field empty. */}
-        <section aria-labelledby="provenance" className="border border-rule-2 bg-sheet">
+        <section aria-labelledby="provenance" className="results-provenance">
           <div className="flex items-baseline justify-between gap-[16px] border-b
             border-rule px-[11px] pt-[6px] pb-[5px]">
             <h2 id="provenance" className="text-[13px] font-semibold">
-              Synthetic data: these scores test the pipeline, not real-world accuracy
+              Synthetic data: smoke test
             </h2>
             {/* Each label stays tight to the figure it names; the pairs sit
                 apart, so the row reads as two stamps and not one run-on. */}
@@ -71,6 +72,7 @@ export default function Results() {
           <p className="unsigned px-[9px] py-[7px] text-[13px]">
             {query.error instanceof Error ? query.error.message
               : 'The metrics file could not be read.'}
+            <Button className="ml-2" onClick={() => void query.refetch()}>Retry</Button>
           </p>
         ) : null}
 
@@ -107,15 +109,15 @@ export default function Results() {
           )}
         >
           {query.isPending ? <SkeletonLines lines={5} /> : (
-            <ul className="grid grid-cols-3 gap-[9px]">
+            <ul className="kpi-grid">
               {kpis.map(kpi => <KpiTile key={kpi.id} kpi={kpi} />)}
             </ul>
           )}
         </Field>
 
-        {!empty ? (
+        {!query.isPending && !empty ? (
           <>
-            <div className="flex gap-[11px]">
+            <div className="results-charts">
               <Field label="Routing · each stage against its baselines"
                 note={str(metrics, 'routing.model.trained_at')
                   ? `trained ${runTime(str(metrics, 'routing.model.trained_at'))}` : ''}
@@ -140,8 +142,8 @@ export default function Results() {
 
             <MeasuredPanels metrics={metrics} />
 
-            <Field label="Chatbot · the 33 held-out questions"
-              note="test only: never used to tune a prompt or a threshold">
+            <Field label="Chatbot · the 33 fresh held-out questions (v2)"
+              note="frozen before measurement: never used to tune a prompt or a threshold">
               <ChatbotTable metrics={metrics} />
             </Field>
           </>

@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app import gaps, kb, rag
+from app import gaps, kb, rag, retrieve
 from app.config import Settings, get_settings
 from app.guard import check
 from app.main import app
@@ -80,7 +80,8 @@ def test_kb_stream_and_lifecycle(isolated_kb: Settings) -> None:
     final = events[-1]
     assert final['type'] == 'final' and final['stripped_count'] == 0
     article = final['article']
-    assert article['status'] == 'draft' and article['prompt_version'] == 'kb-v1'
+    assert article['status'] == 'draft'
+    assert article['prompt_version'] == rag.KB_PROMPT_VERSION
     headings = [line for line in article['content_md'].splitlines() if line.startswith('#')]
     assert headings[1:] == ['## Problem statement', '## Root cause', '## Resolution steps',
                             '## Validation procedure', '## Related SOP']
@@ -195,10 +196,11 @@ def test_chat_history_retrieval_and_prompt(monkeypatch: pytest.MonkeyPatch) -> N
         assert k == 3
         return [sop]
     def generate(
-        messages: list[dict[str, str]], version: str, context: Any
+        messages: list[dict[str, str]], version: str, context: Any, **kwargs: Any
     ) -> Any:
         captured['messages'] = messages
-        assert version == 'chat-v1'
+        captured['kwargs'] = kwargs
+        assert version == rag.CHAT_PROMPT_VERSION
         assert context.is_valid('SOP', 'SOP-MM-05', 1)
         yield {'type': 'final', 'citations': [], 'answer': 'Example'}
     monkeypatch.setattr(retrieve, 'search_sops', search)
@@ -213,6 +215,9 @@ def test_chat_history_retrieval_and_prompt(monkeypatch: pytest.MonkeyPatch) -> N
     assert len(prompt) == 9  # system + seven history messages + current user = four turns
     assert prompt[1]['content'] == 'Turn 3'
     assert '[SOP:SOP-MM-05#1]' in prompt[-1]['content']
+    # Chat generation is buffered so the output scan reads the whole answer before any
+    # of it is emitted; see tests/test_safety.py.
+    assert captured['kwargs'] == {'buffer': True}
 
 
 
@@ -227,3 +232,49 @@ def test_kb_error_does_not_save(isolated_kb: Settings, monkeypatch: pytest.Monke
     events = list(rag.kb_draft_stream('TRN-FICO-001'))
     assert events[0]['type'] == 'context' and events[-1]['type'] == 'error'
     assert kb.list_articles() == []
+
+
+def test_kb_draft_without_persist_saves_nothing(isolated_kb: Settings) -> None:
+    """Prompt work on validation incidents must never write into the KB register."""
+    final = list(rag.kb_draft_stream('TRN-FICO-001', persist=False))[-1]
+    assert final['type'] == 'final' and final['article'] is None
+    assert kb.list_articles(include_superseded=True) == []
+
+
+def test_a_regenerated_draft_supersedes_the_older_draft_in_the_register(
+        isolated_kb: Settings) -> None:
+    """Regeneration adds a row; the older draft stays readable but leaves the list."""
+    old = kb.save('TRN-FICO-001', '# Old\nfirst draft', 'kb-v1')
+    approved = kb.save('TRN-MM-001', '# Signed\nsigned off', 'kb-v1')
+    kb.update(approved['id'])
+    kb.save('TRN-MM-001', '# Newer\nregenerated', 'kb-v2')
+    new = kb.save('TRN-FICO-001', '# New\nsecond draft', 'kb-v2')
+    listed = {row['id'] for row in kb.list_articles()}
+    # The approved article is never hidden; the superseded draft is.
+    assert old['id'] not in listed and new['id'] in listed and approved['id'] in listed
+    assert len(listed) == 3
+    assert kb.get(old['id'])['content_md'] == '# Old\nfirst draft'
+    every = {row['id'] for row in kb.list_articles(include_superseded=True)}
+    assert old['id'] in every and len(every) == 4
+    assert [row['id'] for row in kb.list_articles('draft')] == [new['id'], new['id'] - 1]
+
+
+def test_a_step_copied_from_the_prompt_example_is_not_grounded() -> None:
+    """Real tags on the prompt's own placeholder steps ground nothing."""
+    from app.citations import CitationContext, validate_markdown
+
+    sop = retrieve.get_sop('SOP-SD-02')
+    answer = ("Answer: Check first.\n"
+              "1. Identify the affected object and the exact error message. [SOP:SOP-SD-02#1]\n"
+              "2. Inspect the order pricing analysis in VA03. [SOP:SOP-SD-02#2]\n"
+              "3. Verify the result and record the evidence. [SOP:SOP-SD-02#6]")
+    final = rag.flag_template_copies(
+        validate_markdown(answer, CitationContext.build(sops=[sop])))
+    assert final['template_copies'] == 2
+    assert [step['uncited'] for step in final['steps']] == [True, False, True]
+    assert final['cited_ratio'] == pytest.approx(1 / 3, abs=1e-4)
+    assert [c['step'] for c in final['citations']] == [2]
+    clean = rag.flag_template_copies(validate_markdown(
+        "1. Inspect the order pricing analysis in VA03. [SOP:SOP-SD-02#2]",
+        CitationContext.build(sops=[sop])))
+    assert clean['template_copies'] == 0 and clean['cited_ratio'] == 1.0

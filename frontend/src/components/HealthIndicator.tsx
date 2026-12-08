@@ -1,4 +1,4 @@
-import { useHealth } from '../api/hooks'
+﻿import { useHealth } from '../api/hooks'
 
 /**
  * The model's state: its name plus a reachable / fake / unreachable mark.
@@ -33,16 +33,17 @@ export function HealthIndicator() {
   }[state]
 
   return (
-    <span role="status" className="flex items-center gap-[6px] text-[12.5px] text-ink-2"
+    <span role="status" tabIndex={0} className="health-status relative flex items-center gap-[6px] text-[12.5px] text-ink-2"
       title={copy.hint}>
-      <span aria-hidden="true" className={`h-[8px] w-[8px] flex-none border ${mark}`}
+      <span aria-hidden="true" className={`h-[8px] w-[8px] flex-none rounded-full border ${mark}`}
         style={state === 'fake' ? {
           backgroundImage:
             'repeating-linear-gradient(135deg, var(--ink-2) 0 1.5px, transparent 1.5px 4px)',
         } : undefined} />
-      <span className="font-mono">{data?.llm_model ?? 'model'}</span>
-      <span aria-hidden="true">·</span>
-      {copy.word}
+
+
+      Model {copy.word}
+      <span className="health-card"><strong>{data?.llm_model ?? "Local model"}</strong><br />{copy.hint}</span>
       {data && data.status !== 'ok' ? (
         <span className="text-stamp"> · index degraded</span>
       ) : null}

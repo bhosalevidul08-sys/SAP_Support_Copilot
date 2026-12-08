@@ -17,6 +17,18 @@ from .text import incident_text
 from .vectorstore import SOPS, open_store
 
 
+def cluster_labels(documents: list[str]) -> list[str]:
+    """Label clusters with their four highest-weighted c-TF-IDF terms."""
+    if not documents:
+        return []
+    vectorizer = CountVectorizer(stop_words='english')
+    counts = vectorizer.fit_transform(documents).toarray().astype(float)
+    weights = counts / np.maximum(counts.sum(axis=1, keepdims=True), 1)
+    weights *= np.log1p(counts.sum(axis=1).mean() / np.maximum(counts.sum(axis=0), 1))
+    terms = vectorizer.get_feature_names_out()
+    return [' '.join(terms[np.argsort(-row, kind='stable')[:4]]) for row in weights]
+
+
 def rebuild(*, calibrate: bool = False) -> dict[str, Any]:
     """Cluster all TRN incidents and atomically cache the coverage report."""
     settings = get_settings()
@@ -35,11 +47,7 @@ def rebuild(*, calibrate: bool = False) -> dict[str, Any]:
     # log(1 + average class length / total frequency of each term).
     documents = [' '.join(text for text, label in zip(texts, model.labels_) if label == i)
                  for i in range(60)]
-    vectorizer = CountVectorizer(stop_words='english')
-    counts = vectorizer.fit_transform(documents).toarray().astype(float)
-    weights = counts / np.maximum(counts.sum(axis=1, keepdims=True), 1)
-    weights *= np.log1p(counts.sum(axis=1).mean() / np.maximum(counts.sum(axis=0), 1))
-    terms = vectorizer.get_feature_names_out()
+    labels = cluster_labels(documents)
     clusters: list[dict[str, Any]] = []
     for i in range(60):
         members = np.flatnonzero(model.labels_ == i)
@@ -51,7 +59,7 @@ def rebuild(*, calibrate: bool = False) -> dict[str, Any]:
         clusters.append({
             'cluster_id': i, 'size': len(members), 'dominant_module': dominant,
             'dominant_module_share': modules.count(dominant) / len(members),
-            'label': ' '.join(terms[np.argsort(-weights[i], kind='stable')[:4]]),
+            'label': labels[i],
             'best_sop': {'sop_id': sop.id, 'title': sop.metadata['title']},
             'best_sop_similarity': float(best[i]), 'is_gap': bool(best[i] < threshold),
             'sample_incidents': [{'id': rows[j]['incident_id'],

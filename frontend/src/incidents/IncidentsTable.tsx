@@ -1,3 +1,4 @@
+﻿import { ModuleTag } from '../components/ModuleTag'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { GetQuery, GetResponse } from '../api/client'
 import { Skeleton } from '../components/Skeleton'
@@ -22,7 +23,7 @@ const COLUMNS: readonly { key: Sort | null; label: string; w: string; right?: bo
  * header; Description is not, because the server sorts on the columns it
  * indexes and a prose sort would be a lie about what the page can do.
  */
-export function IncidentsTable({ page, isFetching, sort, order, selected, onSort, onSelect }: {
+export function IncidentsTable({ page, isFetching, sort, order, selected, onSort, onSelect, search, onTriage, onDraft }: {
   page: Page | undefined
   isFetching: boolean
   sort: Sort | null
@@ -30,11 +31,14 @@ export function IncidentsTable({ page, isFetching, sort, order, selected, onSort
   selected: string | null
   onSort: (key: Sort) => void
   onSelect: (id: string) => void
+  search: string
+  onTriage: (id: string, text: string) => void
+  onDraft: (id: string) => void
 }) {
   return (
     <div className="min-h-0 flex-1 overflow-auto">
       <table aria-busy={isFetching}
-        className="w-full min-w-[1000px] table-fixed border-collapse">
+        className="incident-table w-full min-w-[1150px] table-fixed border-collapse">
         <caption className="sr-only">
           Incidents, {page?.total ?? 0} matching, page {page?.page ?? 1}
         </caption>
@@ -98,18 +102,32 @@ export function IncidentsTable({ page, isFetching, sort, order, selected, onSort
                       <button
                         type="button"
                         onClick={event => { event.stopPropagation(); onSelect(row.id) }}
+                        data-incident-row
+                        onKeyDown={event => {
+                          const delta = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+                          if (!delta) return
+                          event.preventDefault()
+                          const buttons = Array.from(event.currentTarget.closest('tbody')?.querySelectorAll<HTMLButtonElement>('[data-incident-row]') ?? [])
+                          buttons[buttons.indexOf(event.currentTarget) + delta]?.focus()
+                        }}
                         className="font-semibold underline-offset-2 hover:underline"
                       >
-                        {row.id}
+                        <Match text={row.id} query={search} />
                       </button>
                     </Td>
-                    <Td>{row.module}</Td>
+                    <Td><ModuleTag module={row.module} /></Td>
                     <Td title={row.support_team}>{row.support_team}</Td>
                     <Td>{row.tier}</Td>
                     <Td>{row.source}</Td>
                     <Td>{row.split}</Td>
                     <Td right bold>{row.turnaround_hours}</Td>
-                    <Td title={row.description}>{row.description}</Td>
+                    <Td title={row.description}>
+                      <span className="row-description"><Match text={row.description} query={search} /></span>
+                      <span className="row-actions" onClick={event => event.stopPropagation()}>
+                        <button type="button" onClick={() => onTriage(row.id, row.description)}>Open in Triage</button>
+                        <button type="button" onClick={() => onDraft(row.id)}>Draft KB</button>
+                      </span>
+                    </Td>
                   </tr>
                 )
               })}
@@ -136,4 +154,11 @@ function Td({ right, bold, mono, title, children }: {
       {children}
     </td>
   )
+}
+
+function Match({ text, query }: { text: string; query: string }) {
+  const needle = query.trim()
+  const index = needle ? text.toLowerCase().indexOf(needle.toLowerCase()) : -1
+  if (index < 0) return text
+  return <>{text.slice(0, index)}<mark>{text.slice(index, index + needle.length)}</mark>{text.slice(index + needle.length)}</>
 }

@@ -155,7 +155,7 @@ def test_a_non_message_identifier_says_what_it_really_is(code: str, fragment: st
 
 
 def test_exactly_seventeen_entries_are_not_message_keys() -> None:
-    """8 dumps, 6 IDM codes and 3 transaction markers, per the source catalog."""
+    """8 dumps, 6 IDM codes and 3 transaction markers, per CLAUDE.md."""
     entries = retrieve.catalog().entries.values()
     noted = [entry for entry in entries if entry["kind_note"]]
     assert len(noted) == 17

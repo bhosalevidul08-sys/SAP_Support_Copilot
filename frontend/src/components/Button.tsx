@@ -1,10 +1,10 @@
-import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
+﻿import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 
 /** The form's two controls: the ink-filled primary and the ruled secondary. */
 export type ButtonVariant = 'primary' | 'ruled' | 'quiet'
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'border-ink bg-ink text-sheet font-semibold hover:bg-ink-2 hover:border-ink-2',
+  primary: 'border-accent bg-accent text-accent-ink font-semibold hover:brightness-95',
   ruled: 'border-rule-2 bg-sheet text-ink hover:bg-accent-soft hover:border-accent',
   quiet: 'border-transparent bg-transparent text-ink-2 hover:text-ink hover:border-rule-2',
 }

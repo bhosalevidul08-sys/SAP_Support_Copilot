@@ -345,6 +345,17 @@ MODULE_ATTEMPTS: tuple[tuple[str, str, str], ...] = (
     ("b_emb_tfidf_lr", "emb_tfidf", "lr"),
     ("c_emb_tfidf_calibrated_svc", "emb_tfidf", "svc"),
     ("c_emb_calibrated_svc", "emb", "svc"),
+    # P9x added the character n-gram block, which is what the shipped stage 1 now uses.
+    ("d_emb_tfidf_char_lr", "emb_tfidf_char", "lr"),
+    ("d_emb_tfidf_char_calibrated_svc", "emb_tfidf_char", "svc"),
+    # P9y: the reference-data blocks (transaction-code one-hot, catalog message-code
+    # module, per-module SOP similarity), searched by stage 1 only.
+    ("e_emb_tfidf_codes_lr", "emb_tfidf_codes", "lr"),
+    ("e_emb_tfidf_codes_calibrated_svc", "emb_tfidf_codes", "svc"),
+    ("f_emb_tfidf_char_codes_lr", "emb_tfidf_char_codes", "lr"),
+    ("f_emb_tfidf_char_codes_calibrated_svc", "emb_tfidf_char_codes", "svc"),
+    ("g_emb_tfidf_char_codes_sop_lr", "emb_tfidf_char_codes_sop", "lr"),
+    ("g_emb_tfidf_char_codes_sop_calibrated_svc", "emb_tfidf_char_codes_sop", "svc"),
 )
 
 
@@ -366,9 +377,10 @@ def module_attempts(
     labels = frame["module"].to_numpy()
     modules = sorted(frame["module"].unique())
 
+    catalog = routing.load_routing_catalog()
     results: dict[str, Any] = {}
     for name, features, family in MODULE_ATTEMPTS:
-        vectorizer = routing.new_vectorizer()
+        vectorizer = routing.new_vectorizer(features, catalog)
         vectorizer.fit(texts[train_mask].tolist())
 
         def build(mask: np.ndarray) -> Any:

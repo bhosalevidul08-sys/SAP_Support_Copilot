@@ -275,15 +275,26 @@ def fake_answer(messages: Sequence[Message]) -> str:
         return _FAKE_NO_CONTEXT
 
     system = str(messages[0].get("content", "")) if messages else ""
-    if "Prompt kb-v1" in system:
+    if "Prompt kb-" in system:
         return ("# Synthetic support draft\n\n## Problem statement\n"
                 "Synthetic incident requiring SME validation.\n\n## Root cause\n"
                 f"Review the recorded cause. {tags[-1]}\n\n## Resolution steps\n"
                 f"1. Follow the approved diagnostic procedure. {tags[0]}\n\n"
                 "## Validation procedure\nConfirm the reported symptom is resolved.\n\n"
                 f"## Related SOP\nConsult the linked draft procedure. {tags[0]}")
-    if "Prompt chat-v1" in system:
-        return f"1. Follow the SOP checks and retain all required approvals. {sops[0]}"
+    if "Prompt chat-" in system:
+        # The chat-v3 shape: an Answer line, then three cited numbered steps, citing
+        # the real question's CONTEXT (the last user turn), not the format demo turns.
+        last = next((str(m.get("content", "")) for m in reversed(messages)
+                     if str(m.get("role", "")) == "user"), user)
+        steps = list(dict.fromkeys(_SOP_TAG.findall(last)))[:3] or sops
+        texts = ("Follow the SOP checks and retain all required approvals.",
+                 "Perform the check the procedure names before changing anything.",
+                 "Confirm the outcome against the final check of the procedure.")
+        return "\n".join(
+            ["Answer: Deterministic fake answer from the supplied procedure."]
+            + [f"{n}. {text} {steps[(n - 1) % len(steps)]}"
+               for n, text in enumerate(texts, start=1)])
 
     lines = [
         "Summary: Deterministic fake answer; the cause named by the closest context "

@@ -1,3 +1,4 @@
+﻿import { toast } from '../components/ToastRegion'
 import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import type { ResolveFinal } from '../api/events'
@@ -11,8 +12,9 @@ import { SamplePicker } from './SamplePicker'
  * when a stream opens.
  */
 export function ActionRail({
-  status, canRun, stale, incidentId, final, onRun, onCancel, onPick, onDraftKb,
+  status, canRun, stale, incidentId, final, onRun, onCancel, onPick, onDraftKb, sampleRun,
 }: {
+  sampleRun: boolean
   status: StreamStatus
   canRun: boolean
   /** The answer on screen describes older text: it must not be exported. */
@@ -47,14 +49,15 @@ export function ActionRail({
     try {
       await navigator.clipboard.writeText(body)
       setCopied(true)
+      toast('Resolution copied')
       setTimeout(() => setCopied(false), 1800)
-    } catch { /* A denied clipboard is not worth an error dialog. */ }
+    } catch { toast('Clipboard unavailable', true) }
   }
 
   return (
-    <div className="flex w-[232px] flex-none flex-col gap-[6px]">
+    <div className="flex w-full flex-none flex-col gap-[6px]">
       {streaming ? (
-        <Button variant="primary" full onClick={onCancel}>Cancel</Button>
+        <Button variant="primary" full onClick={() => { onCancel(); toast('Triage cancelled') }}>Cancel</Button>
       ) : (
         <Button variant={canRun ? 'primary' : 'ruled'} full onClick={onRun}
           disabled={!canRun}>
@@ -63,9 +66,9 @@ export function ActionRail({
       )}
       <p className="pl-[1px] text-[11px] tracking-[0.04em] text-ink-2">
         <kbd>Ctrl</kbd> + <kbd>Enter</kbd>
-        {streaming ? ' · a new run replaces this one' : ''}
+        {streaming ? ' · running' : ''}
       </p>
-      <SamplePicker onPick={onPick} />
+      <SamplePicker onPick={onPick} autoOpen={sampleRun} />
       <Button
         full
         disabled={!final || stale}

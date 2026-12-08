@@ -4,6 +4,12 @@
 Ollama running. Tests run against the *real* built index at ``data/index``; the session
 fixture builds it once if it is missing, which on a cold embedding cache takes about a
 minute and afterwards a few seconds.
+
+``test_routing.py`` has the same arrangement for ``backend/models/routing.joblib``, and
+that one is no longer cheap: P9x widened the search to 84 configurations per stage and
+added cross-validation of each stage's shortlist, so training from scratch takes about
+five and a half minutes rather than the minute it used to. The artifact is gitignored,
+so a clean checkout pays it once.
 """
 
 from __future__ import annotations
@@ -13,6 +19,9 @@ import os
 # Must happen before app.config is imported anywhere: Settings reads the environment
 # once and is then frozen and cached.
 os.environ.setdefault("LLM_FAKE", "1")
+# Startup warm-up is a demo convenience and would load MiniLM in a thread on
+# every TestClient. Tests exercise it directly instead; see test_api.py.
+os.environ.setdefault("WARM_UP", "0")
 
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402

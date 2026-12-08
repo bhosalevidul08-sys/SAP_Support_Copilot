@@ -1,10 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+﻿import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Suspense, lazy, useState } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import Assistant from './routes/Assistant'
 import Incidents from './routes/Incidents'
-import Knowledge from './routes/Knowledge'
+const Knowledge = lazy(() => import('./routes/Knowledge'))
 import Pending from './routes/Pending'
 import Triage from './routes/Triage'
 
@@ -24,7 +24,7 @@ export default function App() {
             <Route index element={<Triage />} />
             <Route path="incidents" element={<Incidents />} />
             <Route path="assistant" element={<Assistant />} />
-            <Route path="knowledge" element={<Knowledge />} />
+            <Route path="knowledge" element={<Suspense fallback={<p role="status" className="p-4">Loading Knowledge…</p>}><Knowledge /></Suspense>} />
             <Route
               path="results"
               element={

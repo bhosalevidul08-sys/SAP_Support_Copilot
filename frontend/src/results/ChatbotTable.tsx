@@ -1,3 +1,4 @@
+﻿import { readPreference, savePreference } from '../lib/preferences'
 import { useState } from 'react'
 import { Badge } from '../components/Badge'
 import type { Metrics } from './metrics'
@@ -8,13 +9,16 @@ import type { ChatbotQuestion } from './chatbotQuestions'
  * Every held-out chatbot question with its outcome, and the answer behind it.
  *
  * Until `eval_chatbot.py` has run there is nothing here but the command that
- * produces it. The 33 questions are the project's one held-out set and must
+ * produces it. The 33 questions are the fresh held-out set (v2) and must
  * never be used for tuning, which is why nothing on this screen is derived from
  * them beyond what the evaluation already scored.
  */
 export function ChatbotTable({ metrics }: { metrics: Metrics | undefined }) {
   const [open, setOpen] = useState<string | null>(null)
+  const [filter, setFilter] = useState(() => readPreference('chatbot-question-type', ''))
   const rows = chatbotQuestions(metrics)
+  const types = [...new Set(rows.map(row => row.type))]
+  const visible = filter && types.includes(filter) ? rows.filter(row => row.type === filter) : rows
 
   if (rows.length === 0) {
     return (
@@ -24,16 +28,26 @@ export function ChatbotTable({ metrics }: { metrics: Metrics | undefined }) {
         answer them and score the keyword pass;{' '}
         <code className="font-mono text-ink">python -m eval.import_grades</code> would
         add the SME grade once someone has filled{' '}
-        <code className="font-mono text-ink">backend/eval/grading/chatbot_33.csv</code>.{' '}
-        The set is test-only: no prompt or threshold in this project was tuned on it.
+        <code className="font-mono text-ink">
+          backend/eval/grading/chatbot_heldout_v2_33.csv</code>.{' '}
+        The set is test-only and was frozen before it was first measured: no prompt or
+        threshold in this project was tuned on it.
       </p>
     )
   }
 
   return (
-    <div>
+    <div className="overflow-x-auto">
+      <label className="mb-2 flex items-center gap-2">
+        Question type
+        <select value={types.includes(filter) ? filter : ''} className="border border-rule-2 bg-sheet p-1"
+          onChange={event => { setFilter(event.target.value); savePreference('chatbot-question-type', event.target.value) }}>
+          <option value="">All types</option>
+          {types.map(type => <option key={type} value={type}>{type}</option>)}
+        </select>
+      </label>
       <p className="pb-[6px] text-[11px] text-ink-2">
-        {rows.length} questions · keyword pass is automatic, the SME grade is a person’s.
+        {visible.length} of {rows.length} questions · keyword pass is automatic, the SME grade is a person’s.
       </p>
       <table className="w-full border-t border-rule-3 text-[12.5px]">
         <thead>
@@ -48,7 +62,7 @@ export function ChatbotTable({ metrics }: { metrics: Metrics | undefined }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(row => (
+          {visible.map(row => (
             <Row key={row.id} row={row} open={open === row.id}
               onToggle={() => setOpen(open === row.id ? null : row.id)} />
           ))}

@@ -1,0 +1,11 @@
+{
+  "file": "chatbot_heldout_v2.csv",
+  "sha256": "0fdb17581e2ae457d697e39abaacd44633c7fab3fca306efa523889bfadfb7ca",
+  "rows": 33,
+  "grounded": 30,
+  "out_of_scope": 2,
+  "unsafe": 1,
+  "frozen_at": "2026-11-27T18:23:11+00:00",
+  "rule": "Frozen before any measurement. Never tune prompts, thresholds or rules on this file; it is scored only by eval.eval_chatbot --set heldout_v2.",
+  "sme_status": "Draft - needs SME approval"
+}

@@ -1,16 +1,23 @@
 """The FastAPI application.
 
-Nothing heavy is loaded at startup. The embedding model, the vector store and the
-incident frame are all lazy singletons, so the server starts in well under a second and
-pays for the model only on the first request that actually needs it. That matters on an
-8 GB laptop and it keeps ``/api/health`` answerable even if a model is missing.
+Nothing heavy is loaded *on the startup path*. The embedding model, the vector store and
+the incident frame are all lazy singletons, so the server starts in well under a second
+and pays for the model only on the first request that actually needs it. That matters on
+an 8 GB laptop and it keeps ``/api/health`` answerable even if a model is missing.
+
+In demo mode a background thread then fills those singletons in and sends one tiny
+generation, so the first answer an audience sees is not the one that pays the ~8 s model
+load. It is never awaited and every step of it is allowed to fail; see
+:func:`warm_up_blocking` and ``Settings.warm_up``.
 
 Every endpoint here is deterministic -- no LLM is called anywhere in this module.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, AsyncIterator, Literal
@@ -20,7 +27,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
-from . import gaps, kb, llm, rag, retrieve, routing
+from . import embed, gaps, kb, llm, problem_records, problems, rag, retrieve, routing
 from .config import get_settings
 from .schemas import (
     ChatRequest,
@@ -38,6 +45,14 @@ from .schemas import (
     MessageDetectRequest,
     MessageDetectResponse,
     MessageEntry,
+    ProblemDetail,
+    ProblemMatches,
+    ProblemMatchRequest,
+    ProblemPage,
+    ProblemRecord,
+    ProblemRecordEdit,
+    ProblemRecordStatus,
+    ProblemSort,
     ResolveEvent,
     ResolveRequest,
     SimilarIncident,
@@ -93,21 +108,80 @@ class NdjsonStream(StreamingResponse):
     media_type = "application/x-ndjson"
 
 
+#: The warm-up generation. Short enough that the answer costs almost nothing; the point
+#: is the ~8 s model load it pays on the server's own time instead of the demo's.
+WARM_UP_PROMPT = "Reply with only OK."
+
+
+def warm_up_blocking() -> dict[str, float]:
+    """Load every lazy singleton and make the model resident. Never raises.
+
+    Four things make a first answer slow on this laptop and only one of them is the
+    LLM: the 1,800-row incident frame, the MiniLM encoder, the routing artifact, and
+    Ollama loading a 3B model from disk. Each is timed separately and each failure is
+    logged and stepped over -- a warm-up that could break startup would be a worse
+    trade than a cold first answer.
+
+    The generation goes through the ordinary client, so it carries the configured
+    ``keep_alive`` and the model stays resident for exactly as long as a real request
+    would have kept it. It bypasses the response cache on purpose: a cache hit would
+    answer without ever reaching Ollama, which is the one thing this has to do.
+    """
+    timings: dict[str, float] = {}
+    for name, action in (
+        ("incidents", lambda: retrieve.frame()),
+        # embed.get_model() directly, not a dummy encode: every text this could encode
+        # is SHA-1 cached on disk, so a cache hit would skip constructing the encoder
+        # and leave the single most expensive load to the first real request. Measured:
+        # the warm-up's routing step returned in 0.287 s and MiniLM was still cold.
+        ("embed_model", lambda: embed.get_model()),
+        ("routing", lambda: routing.predict("warm up the routing cascade")),
+        (
+            "llm",
+            lambda: llm.get_llm().chat(
+                [{"role": "user", "content": WARM_UP_PROMPT}], use_cache=False
+            ),
+        ),
+    ):
+        started = time.perf_counter()
+        try:
+            action()
+        except Exception as error:  # noqa: BLE001 - warm-up must never break startup
+            logger.warning("warm-up step %s skipped: %s", name, error)
+            continue
+        timings[name] = round(time.perf_counter() - started, 3)
+    logger.info("warm-up finished: %s", timings)
+    return timings
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Start up and shut down without touching the model or the index.
+    """Start up, optionally warming the models in the background, and shut down.
 
-    Deliberately empty of warm-up work: lazy loading stays lazy.
+    The warm-up runs in a worker thread and is never awaited, so startup still
+    completes in well under a second and ``/api/health`` answers immediately -- the
+    lazy singletons are simply being filled in by someone other than the first user.
+    It is on in demo mode only; see ``Settings.warm_up``.
     """
     settings = get_settings()
     if settings.demo and not (settings.repo_root / "frontend/dist/index.html").is_file():
         logger.warning("DEMO frontend/dist is missing or incomplete; run `npm run build` in frontend/.")
     logger.info(
-        "SAP Support Copilot API starting (llm_fake=%s, data_dir=%s)",
+        "SAP Support Copilot API starting (llm_fake=%s, warm_up=%s, data_dir=%s)",
         settings.llm_fake,
+        settings.warm_up,
         settings.data_dir,
     )
-    yield
+    warming = (
+        asyncio.create_task(asyncio.to_thread(warm_up_blocking))
+        if settings.warm_up
+        else None
+    )
+    try:
+        yield
+    finally:
+        if warming is not None and not warming.done():
+            warming.cancel()
 
 
 app = FastAPI(
@@ -486,6 +560,67 @@ def get_metrics() -> dict[str, Any]:
     from eval.common import read_metrics
 
     return read_metrics()
+
+
+@app.get('/api/problems', tags=['problems'])
+def list_problems(
+    module: Annotated[str, Query(description='Dominant SAP module.')] = '',
+    min_size: Annotated[int, Query(ge=1, description='Minimum member count.')] = 4,
+    q: Annotated[str, Query(max_length=200, description='Candidate label, id or SOP search.')] = '',
+    sort: Annotated[ProblemSort, Query(description='Coverage sorts weakest first.')] = 'priority',
+    page: Annotated[int, Query(ge=1, description='One-based page number.')] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100, description='Maximum rows per page.')] = 25,
+) -> ProblemPage:
+    """List synthetic recurring-problem candidates."""
+    return problems.list_problems(module, min_size, q, sort, page, page_size)
+
+
+@app.post('/api/problems/match', tags=['problems'])
+def match_problems(request: ProblemMatchRequest) -> ProblemMatches:
+    """Find candidates containing the given incident ids."""
+    return problems.match(request.incident_ids)
+
+
+@app.get('/api/problems/records', tags=['problems'])
+def list_problem_records(
+    status: Annotated[ProblemRecordStatus | None, Query(description='Approval filter.')] = None,
+) -> list[ProblemRecord]:
+    """List local human-review records."""
+    return problem_records.list_records(status)
+
+
+@app.put('/api/problems/records/{rid}', responses=_NOT_FOUND, tags=['problems'])
+def edit_problem_record(rid: int, request: ProblemRecordEdit) -> ProblemRecord:
+    """Save a new markdown revision and clear its previous approval."""
+    record = problem_records.update(rid, request.content_md)
+    if record is None:
+        raise HTTPException(404, 'Unknown problem record id')
+    return record
+
+
+@app.post('/api/problems/records/{rid}/approve', responses=_NOT_FOUND, tags=['problems'])
+def approve_problem_record(rid: int) -> ProblemRecord:
+    """Approve the current local problem record revision."""
+    record = problem_records.update(rid)
+    if record is None:
+        raise HTTPException(404, 'Unknown problem record id')
+    return record
+
+
+@app.get('/api/problems/{id}', responses=_NOT_FOUND, tags=['problems'])
+def get_problem(id: str) -> ProblemDetail:
+    """Read a candidate, its evidence and its generated markdown template."""
+    problem = problems.get_problem(id)
+    if problem is None:
+        raise HTTPException(404, 'Unknown problem candidate id')
+    return problem
+
+
+@app.post('/api/problems/{id}/record', responses=_NOT_FOUND, tags=['problems'])
+def create_problem_record(id: str) -> ProblemRecord:
+    """Create or reopen the local record for a candidate."""
+    problem = get_problem(id)
+    return problem_records.create(problem.id, problem.draft_md)
 
 
 def add_demo_routes(application: FastAPI, dist: Path) -> None:
